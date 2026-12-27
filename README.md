@@ -16,7 +16,7 @@
 - [Next.js](https://nextjs.org/) 16
 - [React](https://react.dev/) 19
 - [TypeScript](https://www.typescriptlang.org/)
-- [Supabase Realtime](https://supabase.com/docs/guides/realtime): Presence(참여자 상태), Broadcast(WebRTC Signaling)
+- [Supabase Realtime](https://supabase.com/docs/guides/realtime): Presence(참여자 상태), Broadcast(WebRTC Signaling, 채팅)
 - [WebRTC](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API): 화면 영상과 파일 전송
 - [Tailwind CSS](https://tailwindcss.com/) 4와 [shadcn/ui](https://ui.shadcn.com/)
 

@@ -1,5 +1,6 @@
 import { createClient } from "@/database/client";
 import type { ConnectionState } from "@/types/channel";
+import type { ChatMessage } from "@/types/message";
 import type { Participant, ParticipantSession } from "@/types/participant";
 
 interface ChannelPresence {
@@ -9,6 +10,14 @@ interface ChannelPresence {
   isHost: boolean;
   channelTitle: string;
 }
+
+interface ChatBroadcast extends ChannelPresence {
+  from: string;
+  body: string;
+}
+
+/** 채팅 메시지 한 건의 최대 글자 수. */
+export const MAX_CHAT_LENGTH = 500;
 
 /** 방 연결 상태와 Presence 참여자 정보를 담는 타입. */
 export interface ChannelSessionState {
@@ -57,17 +66,38 @@ function isChannelPresence(value: unknown): value is ChannelPresence {
 }
 
 /**
+ * 수신한 채팅 메시지의 형식과 길이를 검사하는 타입 가드.
+ * @param value 수신한 채팅 메시지.
+ * @returns 허용된 채팅 메시지인지 여부.
+ */
+function isChatBroadcast(value: unknown): value is ChatBroadcast {
+  return (
+    isChannelPresence(value) &&
+    "from" in value &&
+    typeof value.from === "string" &&
+    value.from.length <= 128 &&
+    "body" in value &&
+    typeof value.body === "string" &&
+    value.body.trim().length > 0 &&
+    value.body.length <= MAX_CHAT_LENGTH
+  );
+}
+
+/**
  * Presence로 방을 개설하거나 호스트가 있는 방에 입장하는 함수.
  * @param channelId 접속할 방 코드.
  * @param session 현재 참여자의 세션과 생성 의도.
  * @param onStateChange 연결 상태·참여자·제목·오류를 전달하는 콜백.
  * 콜백의 반환값은 사용하지 않음.
- * @returns 비동기 채널 해제 함수. 구독과 대기 타이머 정리.
+ * @param onMessage 참여자가 보낸 채팅 메시지를 전달하는 콜백.
+ * 본인이 보낸 메시지도 전송 완료 후 전달하며 콜백의 반환값은 사용하지 않음.
+ * @returns 채널 해제와 채팅 전송 메서드를 가진 객체.
  */
 export function connectChannel(
   channelId: string,
   session: ParticipantSession,
   onStateChange: (state: ChannelSessionState) => void,
+  onMessage: (message: ChatMessage) => void,
 ) {
   const metadata: ChannelPresence = {
     participantId: session.participantId,
@@ -84,7 +114,7 @@ export function connectChannel(
   const supabase = createClient(false);
   const presenceKey = crypto.randomUUID();
   const channel = supabase.channel(`channel:${channelId}`, {
-    config: { presence: { key: presenceKey } },
+    config: { presence: { key: presenceKey }, broadcast: { ack: true } },
   });
   let isClosed = false;
   let isSubscribed = false;
@@ -225,8 +255,49 @@ export function connectChannel(
     });
   }
 
+  /**
+   * 채팅 메시지를 화면 표시용 정보로 변환해 전달하는 함수.
+   * @param message 보낸 참여자의 정보와 본문.
+   * @returns 반환값 없음.
+   */
+  function receiveMessage({ from, nickname, avatarIndex, body }: ChatBroadcast) {
+    if (isClosed) return;
+    onMessage({
+      id: crypto.randomUUID(),
+      participantId: from,
+      nickname,
+      avatarIndex,
+      isSelf: from === presenceKey,
+      body,
+      sentAt: Date.now(),
+    });
+  }
+
+  /**
+   * 채팅 메시지를 모든 참여자에게 전송하는 함수.
+   * @param body 전송할 메시지 본문.
+   * @returns 전송 완료 시 이행되는 Promise.
+   * @throws 채널에 입장하지 않았거나 전송 결과가 ok가 아닌 경우.
+   */
+  async function sendMessage(body: string) {
+    const message: ChatBroadcast = { ...metadata, from: presenceKey, body };
+    const result = isTracked
+      ? await channel.send({
+          type: "broadcast",
+          event: "chat",
+          payload: message,
+        })
+      : "error";
+    if (result !== "ok") throw new Error("메시지 전송에 실패했습니다.");
+    receiveMessage(message);
+  }
+
   channel
     .on("presence", { event: "sync" }, handlePresenceSync)
+    .on("broadcast", { event: "chat" }, ({ payload }) => {
+      if (isChatBroadcast(payload) && payload.from !== presenceKey)
+        receiveMessage(payload);
+    })
     .subscribe((status) => {
       if (isClosed) return;
       if (status !== "SUBSCRIBED") {
@@ -236,5 +307,5 @@ export function connectChannel(
       isSubscribed = true;
     });
 
-  return disconnectChannel;
+  return { disconnect: disconnectChannel, sendMessage };
 }
