@@ -4,27 +4,47 @@ import { SendHorizontal } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MAX_CHAT_LENGTH } from "@/supabase/realtime";
 
-// TODO: 실제 메시지 전송은 WebRTC DataChannel 연동 후 연결한다.
-export function ChatComposer() {
+interface ChatComposerProps {
+  onSendMessage: (body: string) => Promise<void>;
+}
+
+export function ChatComposer({ onSendMessage }: ChatComposerProps) {
   const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!value.trim()) return;
+    const body = value.trim();
+    if (!body) return;
+    setError(null);
     setValue("");
+    try {
+      await onSendMessage(body);
+    } catch {
+      setError("메시지를 전송하지 못했습니다. 다시 시도해 주세요.");
+      setValue((current) => current || body);
+    }
   }
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex items-center gap-1.5 border-t border-border p-2"
+      className="flex flex-wrap items-center gap-1.5 border-t border-border p-2"
     >
+      {error && (
+        <p role="alert" className="w-full text-xs text-destructive">
+          {error}
+        </p>
+      )}
       <Input
         value={value}
         onChange={(event) => setValue(event.target.value)}
         placeholder="메시지를 입력하세요"
         aria-label="채팅 메시지 입력"
+        maxLength={MAX_CHAT_LENGTH}
+        className="flex-1"
       />
       <Button
         type="submit"

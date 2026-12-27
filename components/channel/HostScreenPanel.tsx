@@ -43,10 +43,27 @@ export function HostScreenPanel({
         channelId,
         session,
         (stream) => {
-          if (video) video.srcObject = stream;
           setIsSharing(stream !== null);
+          // 영상과 음성 트랙이 같은 스트림으로 각각 전달되므로 한 번만 연결한다.
+          if (!video || video.srcObject === stream) return;
+          video.srcObject = stream;
+          if (!stream) return;
+          video.muted = session.isHost;
+          video.play().catch((value: unknown) => {
+            // 소리가 있는 자동 재생이 차단되면 음소거로 재생하고, 게스트가 컨트롤에서 해제한다.
+            if (
+              value instanceof DOMException &&
+              value.name === "NotAllowedError"
+            ) {
+              video.muted = true;
+              void video.play().catch(handleError);
+            }
+          });
         },
-        setIsReady,
+        (value) => {
+          setIsReady(value);
+          if (value) setError(null);
+        },
         handleError,
       );
       screenShareRef.current = screenShare;
@@ -66,11 +83,11 @@ export function HostScreenPanel({
     }
   }, [channelId, session]);
 
-  async function handleStartSharing() {
+  async function handleStartSharing(source: "screen" | "camera") {
     setError(null);
     setIsStarting(true);
     try {
-      await screenShareRef.current?.start();
+      await screenShareRef.current?.start(source);
     } catch (value) {
       handleError(value);
     } finally {
@@ -91,9 +108,7 @@ export function HostScreenPanel({
       >
         <video
           ref={videoRef}
-          autoPlay
           playsInline // 전체화면이 아닌 페이지 안에서 재생
-          muted // TODO: 호스트는 muted, 게스트는 X
           controls
           aria-label="호스트 공유 화면"
           className={`size-full object-contain ${isSharing ? "" : "hidden"}`}
@@ -103,26 +118,43 @@ export function HostScreenPanel({
             <MonitorX className="size-8" />
             <p className="text-sm">
               {role === "host"
-                ? "화면 공유를 시작하면 여기에 표시됩니다."
-                : "호스트가 화면 공유를 시작하면 여기에 표시됩니다."}
+                ? "화면 또는 카메라 공유를 시작하면 여기에 표시됩니다."
+                : "호스트가 화면 또는 카메라 공유를 시작하면 여기에 표시됩니다."}
             </p>
           </div>
         )}
       </div>
       {role === "host" && (
-        <Button
-          variant={isSharing ? "outline" : "default"}
-          size="sm"
-          className="absolute top-3 right-3"
-          disabled={isStarting || (!isSharing && !isReady)}
-          onClick={isSharing ? handleStopSharing : handleStartSharing}
-        >
-          {isStarting
-            ? "화면 선택 중…"
-            : isSharing
-              ? "화면 공유 중지"
-              : "화면 공유 시작"}
-        </Button>
+        <div className="absolute top-3 right-3 flex gap-2">
+          {isSharing ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isStarting}
+              onClick={handleStopSharing}
+            >
+              공유 중지
+            </Button>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                disabled={isStarting || !isReady}
+                onClick={() => handleStartSharing("screen")}
+              >
+                화면 공유 시작
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isStarting || !isReady}
+                onClick={() => handleStartSharing("camera")}
+              >
+                카메라 공유 시작
+              </Button>
+            </>
+          )}
+        </div>
       )}
       {error && (
         <p

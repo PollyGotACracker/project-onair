@@ -16,7 +16,7 @@
 - [Next.js](https://nextjs.org/) 16
 - [React](https://react.dev/) 19
 - [TypeScript](https://www.typescriptlang.org/)
-- [Supabase Realtime](https://supabase.com/docs/guides/realtime): Presence(참여자 상태), Broadcast(WebRTC Signaling)
+- [Supabase Realtime](https://supabase.com/docs/guides/realtime): Presence(참여자 상태), Broadcast(WebRTC Signaling, 채팅)
 - [WebRTC](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API): 화면 영상과 파일 전송
 - [Tailwind CSS](https://tailwindcss.com/) 4와 [shadcn/ui](https://ui.shadcn.com/)
 
@@ -49,7 +49,7 @@ cp .env.example .env.local
 | -------------------------------------- | :------: | ---------------------------------------------------- |
 | `NEXT_PUBLIC_SUPABASE_URL`             |   필수   | Supabase 프로젝트 URL                                |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |   필수   | Supabase publishable key                             |
-| `NEXT_PUBLIC_SITE_URL`                 |   선택   | 공유 URL의 기준 주소. 기본값 `http://localhost:3000` |
+| `NEXT_PUBLIC_SITE_URL`                 |   선택   | 공유 URL의 기준 주소. 기본값은 현재 접속한 주소     |
 
 4. 개발 서버를 실행한다.
 
@@ -71,7 +71,7 @@ pnpm build
 1. 호스트가 닉네임을 입력하고 Channel을 만든다.
 2. 호스트가 Channel 코드 또는 공유 URL을 게스트에게 전달한다.
 3. 게스트가 8자리 코드를 입력하거나 공유 URL로 접속해 닉네임을 입력하고 입장한다.
-4. 호스트가 "화면 공유 시작"을 눌러 공유할 화면을 선택하면 게스트 화면에 영상이 표시된다.
+4. 호스트가 "화면 공유 시작"을 눌러 공유할 화면을 선택하거나 "카메라 공유 시작"을 누르면 게스트 화면에 영상이 표시된다.
 5. 호스트가 파일을 추가하면 게스트가 목록에서 수락하고 다운로드한다.
 
 ## 구조

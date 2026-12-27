@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { getRandomAvatarIndex } from "@/components/common/ParticipantAvatar";
+import { UnsupportedBrowser } from "@/components/channel/UnsupportedBrowser";
 import { IdentityFields } from "@/components/landing/IdentityFields";
 import { PageHeader } from "@/components/layouts/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +66,10 @@ export function ChannelJoinView({ channelId, isHost }: ChannelJoinViewProps) {
     setIsJoining(true);
     upsertParticipantSession(channelId, trimmed, avatarIndex, isHost, title);
     router.push(getChannelPath(channelId));
+  }
+
+  if (sessionSnapshot.resolved && !("RTCPeerConnection" in window)) {
+    return <UnsupportedBrowser />;
   }
 
   const isTitleStep = isHost && step === "title";
