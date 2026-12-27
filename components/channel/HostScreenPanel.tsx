@@ -60,7 +60,10 @@ export function HostScreenPanel({
             }
           });
         },
-        setIsReady,
+        (value) => {
+          setIsReady(value);
+          if (value) setError(null);
+        },
         handleError,
       );
       screenShareRef.current = screenShare;

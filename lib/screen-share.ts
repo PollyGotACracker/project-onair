@@ -50,25 +50,22 @@ function isScreenSignal(value: unknown): value is ScreenSignal {
 }
 
 /**
- * SDP에 포함할 ICE 후보 수집 완료를 기다리는 함수.
+ * SDP에 포함할 ICE 후보 수집을 최대 3초 동안 기다리는 함수.
+ * 가상 네트워크 어댑터 등으로 수집이 늦어지면 그때까지 수집한 후보만 사용한다.
  * @param peer 수집 상태를 확인할 영상 연결.
- * @returns 수집 완료 시 이행되는 Promise.
- * @throws 수집 시간이 10초를 초과하거나 연결이 종료된 경우.
+ * @returns 수집 완료 또는 대기 시간 경과 시 이행되는 Promise.
+ * @throws 연결이 종료된 경우.
  */
 function waitForIce(peer: ScreenPeer): Promise<void> {
   if (peer.pc.iceGatheringState === "complete") return Promise.resolve();
   /**
    * ICE 상태와 연결 종료 이벤트를 구독하는 Promise 실행 콜백.
-   * @param resolve 수집 완료 시 호출하는 콜백.
-   * @param reject 시간 초과 또는 연결 종료 시 호출하는 콜백.
+   * @param resolve 수집 완료 또는 대기 시간 경과 시 호출하는 콜백.
+   * @param reject 연결 종료 시 호출하는 콜백.
    * @returns 반환값 없음.
    */
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      /** ICE 수집 시간 초과를 오류로 처리하는 타이머 콜백. */
-      () => finish(new Error("영상 연결 주소 수집 시간이 초과되었습니다.")),
-      10000,
-    );
+    const timer = setTimeout(() => finish(), 3000);
     /**
      * 타이머와 이벤트 구독을 정리하고 ICE 대기를 완료하는 함수.
      * @param error Promise를 거부할 오류. 생략하면 정상 완료.
