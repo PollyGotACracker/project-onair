@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ConnectionBanner } from "@/components/channel/ConnectionStatus";
 import { HostScreenPanel } from "@/components/channel/HostScreenPanel";
@@ -23,37 +23,6 @@ interface ChannelViewProps {
   channelId: string;
 }
 
-// TODO: 목데이터. 실제 채팅 메시지는 Supabase Realtime 연동 후 대체한다.
-const MOCK_CHAT_MESSAGES: ChatMessage[] = [
-  {
-    id: "m1",
-    participantId: "p2",
-    nickname: "정우",
-    avatarIndex: 3,
-    isSelf: false,
-    body: "안녕하세요, 잘 들어왔습니다!",
-    sentAt: Date.now() - 1000 * 60 * 6,
-  },
-  {
-    id: "m2",
-    participantId: "self",
-    nickname: "나",
-    avatarIndex: 0,
-    isSelf: true,
-    body: "네 반갑습니다. 곧 자료 공유할게요.",
-    sentAt: Date.now() - 1000 * 60 * 4,
-  },
-  {
-    id: "m3",
-    participantId: "p3",
-    nickname: "서현",
-    avatarIndex: 7,
-    isSelf: false,
-    body: "화면 공유 잘 보이고 있어요.",
-    sentAt: Date.now() - 1000 * 60 * 2,
-  },
-];
-
 export function ChannelView({ channelId }: ChannelViewProps) {
   const router = useRouter();
   const [channelState, setChannelState] = useState<ChannelSessionState>({
@@ -62,6 +31,8 @@ export function ChannelView({ channelId }: ChannelViewProps) {
     isEnded: false,
     error: null,
   });
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const connectionRef = useRef<ReturnType<typeof connectChannel> | null>(null);
   const { resolved, session: participantSession } =
     useParticipantSession(channelId);
 
@@ -76,16 +47,21 @@ export function ChannelView({ channelId }: ChannelViewProps) {
     if (!participantSession) return;
     let isActive = true;
     try {
-      const disconnect = connectChannel(
+      const connection = connectChannel(
         channelId,
         participantSession,
         (state) => {
           if (isActive) setChannelState(state);
         },
+        (message) => {
+          if (isActive) setMessages((previous) => [...previous, message]);
+        },
       );
+      connectionRef.current = connection;
       return () => {
         isActive = false;
-        void disconnect().catch(console.error);
+        connectionRef.current = null;
+        void connection.disconnect().catch(console.error);
       };
     } catch (error) {
       queueMicrotask(() => {
@@ -105,6 +81,10 @@ export function ChannelView({ channelId }: ChannelViewProps) {
       };
     }
   }, [channelId, participantSession]);
+
+  async function handleSendMessage(body: string) {
+    await connectionRef.current?.sendMessage(body);
+  }
 
   if (!participantSession) {
     return <ChannelSkeleton />;
@@ -161,12 +141,14 @@ export function ChannelView({ channelId }: ChannelViewProps) {
             </div>
             <ParticipantsMain
               participants={participants}
-              messages={MOCK_CHAT_MESSAGES}
+              messages={messages}
+              onSendMessage={handleSendMessage}
             />
           </div>
           <ParticipantsSidebar
             participants={participants}
-            messages={MOCK_CHAT_MESSAGES}
+            messages={messages}
+            onSendMessage={handleSendMessage}
           />
         </div>
       </div>

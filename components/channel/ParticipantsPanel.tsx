@@ -19,13 +19,18 @@ import type { Participant } from "@/types/participant";
 interface ParticipantsProps {
   participants: Participant[];
   messages: ChatMessage[];
+  onSendMessage: (body: string) => Promise<void>;
 }
 
 function handleFullscreen() {
   document.getElementById(HOST_SCREEN_STAGE_ID)?.requestFullscreen();
 }
 
-function ParticipantsTabs({ participants, messages }: ParticipantsProps) {
+function ParticipantsTabs({
+  participants,
+  messages,
+  onSendMessage,
+}: ParticipantsProps) {
   return (
     <Tabs defaultValue="participants" className="min-h-0 flex-1">
       <div className="flex items-center gap-2 border-b border-border p-2">
@@ -50,7 +55,7 @@ function ParticipantsTabs({ participants, messages }: ParticipantsProps) {
         <ParticipantList participants={participants} />
       </TabsContent>
       <TabsContent value="chat" className="overflow-hidden">
-        <ChatPanel messages={messages} />
+        <ChatPanel messages={messages} onSendMessage={onSendMessage} />
       </TabsContent>
     </Tabs>
   );
@@ -63,10 +68,15 @@ function ParticipantsTabs({ participants, messages }: ParticipantsProps) {
 export function ParticipantsMain({
   participants,
   messages,
+  onSendMessage,
 }: ParticipantsProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:hidden">
-      <ParticipantsTabs participants={participants} messages={messages} />
+      <ParticipantsTabs
+        participants={participants}
+        messages={messages}
+        onSendMessage={onSendMessage}
+      />
     </div>
   );
 }
@@ -75,10 +85,15 @@ export function ParticipantsMain({
 export function ParticipantsSidebar({
   participants,
   messages,
+  onSendMessage,
 }: ParticipantsProps) {
   return (
     <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-l border-border lg:flex">
-      <ParticipantsTabs participants={participants} messages={messages} />
+      <ParticipantsTabs
+        participants={participants}
+        messages={messages}
+        onSendMessage={onSendMessage}
+      />
     </aside>
   );
 }
