@@ -1,6 +1,7 @@
 import { createClient } from "@/database/client";
 import type { ParticipantSession } from "@/types/participant";
 
+/** 영상 연결을 맺기 위해 교환하는 메시지. */
 interface ScreenSignal {
   from: string;
   to: string;
@@ -8,6 +9,7 @@ interface ScreenSignal {
   description: RTCSessionDescriptionInit;
 }
 
+/** 상대 참여자와의 영상 연결 정보. */
 interface ScreenPeer {
   pc: RTCPeerConnection;
   connectionId: string;
@@ -50,25 +52,22 @@ function isScreenSignal(value: unknown): value is ScreenSignal {
 }
 
 /**
- * SDP에 포함할 ICE 후보 수집 완료를 기다리는 함수.
+ * SDP에 포함할 ICE 후보 수집을 최대 3초 동안 기다리는 함수.
+ * 가상 네트워크 어댑터 등으로 수집이 늦어지면 그때까지 수집한 후보만 사용한다.
  * @param peer 수집 상태를 확인할 영상 연결.
- * @returns 수집 완료 시 이행되는 Promise.
- * @throws 수집 시간이 10초를 초과하거나 연결이 종료된 경우.
+ * @returns 수집 완료 또는 대기 시간 경과 시 이행되는 Promise.
+ * @throws 연결이 종료된 경우.
  */
 function waitForIce(peer: ScreenPeer): Promise<void> {
   if (peer.pc.iceGatheringState === "complete") return Promise.resolve();
   /**
    * ICE 상태와 연결 종료 이벤트를 구독하는 Promise 실행 콜백.
-   * @param resolve 수집 완료 시 호출하는 콜백.
-   * @param reject 시간 초과 또는 연결 종료 시 호출하는 콜백.
+   * @param resolve 수집 완료 또는 대기 시간 경과 시 호출하는 콜백.
+   * @param reject 연결 종료 시 호출하는 콜백.
    * @returns 반환값 없음.
    */
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      /** ICE 수집 시간 초과를 오류로 처리하는 타이머 콜백. */
-      () => finish(new Error("영상 연결 주소 수집 시간이 초과되었습니다.")),
-      10000,
-    );
+    const timer = setTimeout(() => finish(), 3000);
     /**
      * 타이머와 이벤트 구독을 정리하고 ICE 대기를 완료하는 함수.
      * @param error Promise를 거부할 오류. 생략하면 정상 완료.
@@ -103,7 +102,25 @@ function waitForIce(peer: ScreenPeer): Promise<void> {
 }
 
 /**
- * 호스트 화면 캡처와 Presence 기반 게스트 영상 연결을 관리하는 함수.
+ * 카메라 영상과 마이크 음성을 요청하는 함수. 마이크가 없으면 영상만 요청한다.
+ * @returns 카메라 영상을 포함한 스트림.
+ * @throws 카메라가 없거나 권한이 거절된 경우.
+ */
+async function getCameraStream() {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: true,
+    });
+  } catch (error) {
+    if (!(error instanceof DOMException) || error.name !== "NotFoundError")
+      throw error;
+    return navigator.mediaDevices.getUserMedia({ video: true });
+  }
+}
+
+/**
+ * 호스트 화면·카메라 캡처와 Presence 기반 게스트 영상 연결을 관리하는 함수.
  * @param channelId 화면 공유용 Realtime 채널을 구분할 ID.
  * @param session 현재 참여자의 세션과 호스트 여부.
  * @param onStream 호스트 캡처 또는 게스트 수신 영상을 전달하는 콜백.
@@ -330,10 +347,12 @@ export function createScreenShare(
         if (id === participantId || participant.isHost || peers.has(id))
           continue;
         const peer = createPeer(id, connectionId);
-        peer.pc.addTransceiver(stream.getVideoTracks()[0], {
-          direction: "sendonly",
-          streams: [stream],
-        });
+        for (const track of stream.getTracks()) {
+          peer.pc.addTransceiver(track, {
+            direction: "sendonly",
+            streams: [stream],
+          });
+        }
         /**
          * 현재 연결의 offer 전송 실패를 정리하는 오류 콜백.
          * @param error SDP 생성 또는 전송 중 발생한 오류.
@@ -417,23 +436,33 @@ export function createScreenShare(
 
   return {
     /**
-     * 사용자 화면을 캡처하고 게스트별 영상 연결을 시작하는 메서드.
+     * 사용자 화면 또는 카메라를 캡처하고 게스트별 영상 연결을 시작하는 메서드.
+     * @param source 공유할 영상의 종류.
      * @returns 캡처와 Presence 등록 완료 시 이행되는 Promise.
      * 게스트 영상 연결 완료까지 기다리지는 않으며 시작 조건 미충족 시 생략.
-     * @throws 화면 캡처 미지원, 권한 거절, 영상 없음 또는 상태 등록 실패 시.
+     * @throws 캡처 미지원, 권한 거절, 영상 없음 또는 상태 등록 실패 시.
      */
-    async start() {
+    async start(source: "screen" | "camera") {
       if (!session.isHost || !isReady || isClosed || isCapturing || stream)
         return;
-      if (!navigator.mediaDevices?.getDisplayMedia) {
-        throw new Error("이 브라우저에서는 화면 공유를 지원하지 않습니다.");
+      const isCamera = source === "camera";
+      if (
+        isCamera
+          ? !navigator.mediaDevices?.getUserMedia
+          : !navigator.mediaDevices?.getDisplayMedia
+      ) {
+        throw new Error(
+          `이 브라우저에서는 ${isCamera ? "카메라" : "화면"} 공유를 지원하지 않습니다.`,
+        );
       }
       isCapturing = true;
       try {
-        const captured = await navigator.mediaDevices.getDisplayMedia({
-          video: { frameRate: { ideal: 15 } },
-          audio: false,
-        });
+        const captured = isCamera
+          ? await getCameraStream()
+          : await navigator.mediaDevices.getDisplayMedia({
+              video: { frameRate: { ideal: 15 } },
+              audio: true,
+            });
         if (isClosed || !isReady) {
           captured.getTracks().forEach(
             /**
@@ -448,7 +477,7 @@ export function createScreenShare(
         stream = captured;
         const track = captured.getVideoTracks()[0];
         if (!track || track.readyState === "ended") {
-          throw new Error("공유할 화면 영상이 없습니다.");
+          throw new Error("공유할 영상이 없습니다.");
         }
         track.addEventListener("ended", stop, { once: true });
         connectionId = crypto.randomUUID();
