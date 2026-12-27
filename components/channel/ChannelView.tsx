@@ -115,7 +115,7 @@ export function ChannelView({ channelId }: ChannelViewProps) {
   }
 
   return (
-    <FileShareProvider channelId={channelId} session={participantSession} isEnabled={channelState.connection === "connected"}>
+    <FileShareProvider channelId={channelId} session={participantSession} isEnabled={channelState.connection !== "connecting"}>
       <div className="flex h-dvh flex-col overflow-hidden">
         <ChannelTopBar
           title={channelState.title}
@@ -129,7 +129,7 @@ export function ChannelView({ channelId }: ChannelViewProps) {
           <TransferSidebar role={role} />
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1">
-              {channelState.connection === "connected" ? (
+              {channelState.connection !== "connecting" ? (
                 <HostScreenPanel
                   role={role}
                   channelId={channelId}
