@@ -1,6 +1,7 @@
 import { createClient } from "@/database/client";
 import type { ParticipantSession } from "@/types/participant";
 
+/** 영상 연결을 맺기 위해 교환하는 메시지. */
 interface ScreenSignal {
   from: string;
   to: string;
@@ -8,6 +9,7 @@ interface ScreenSignal {
   description: RTCSessionDescriptionInit;
 }
 
+/** 상대 참여자와의 영상 연결 정보. */
 interface ScreenPeer {
   pc: RTCPeerConnection;
   connectionId: string;
