@@ -1,6 +1,7 @@
 "use client";
 
 import { Share2 } from "lucide-react";
+import { useParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,14 +14,25 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { CopyButton } from "@/components/common/CopyButton";
+import { ChannelCode } from "@/components/channel/ChannelCode";
 import { QrSlot } from "@/components/channel/QrSlot";
 
 interface ShareDialogProps {
   shareUrl: string;
 }
 
-// TODO: 모바일 등 지원 환경에서 공유하기 버튼을 누르면 `navigator.share`로 네이티브 공유 시트를 띄운다.
 export function ShareDialog({ shareUrl }: ShareDialogProps) {
+  const { channelId } = useParams<{ channelId: string }>();
+  const canShare = typeof navigator !== "undefined" && "share" in navigator;
+
+  async function handleShare() {
+    try {
+      await navigator.share({ title: "Slipfile 채널", url: shareUrl });
+    } catch {
+      // 무시: 공유 시트를 닫은 경우이며 링크 복사로 대신할 수 있음
+    }
+  }
+
   return (
     <Dialog>
       <DialogTrigger
@@ -39,15 +51,27 @@ export function ShareDialog({ shareUrl }: ShareDialogProps) {
           </DialogDescription>
         </DialogHeader>
 
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">채널 코드</span>
+          <ChannelCode code={channelId.toUpperCase()} />
+        </div>
+
         <div className="flex gap-2">
           <Input readOnly value={shareUrl} className="font-mono text-xs" />
           <CopyButton value={shareUrl} className="h-8" />
         </div>
 
-        <Button type="button" variant="outline" className="w-full gap-1.5">
-          <Share2 className="size-3.5" />
-          공유하기
-        </Button>
+        {canShare && (
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full gap-1.5"
+            onClick={handleShare}
+          >
+            <Share2 className="size-3.5" />
+            공유하기
+          </Button>
+        )}
 
         <Separator />
 
