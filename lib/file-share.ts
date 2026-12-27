@@ -192,7 +192,7 @@ export function createFileShare(
     peer.control?.close();
     peer.pc.close();
     // 게스트가 Presence에 남아 있으면 sync가 다시 발생하지 않으므로 직접 재연결한다.
-    // ponytail: 고정 3초 간격 무제한 재시도. 연결 불가 게스트가 문제가 되면 횟수 제한을 추가한다.
+    // TODO: 연결할 수 없는 게스트의 재시도 횟수를 제한한다.
     if (session.isHost && !isClosed) setTimeout(handlePresenceSync, 3000);
   }
 
@@ -470,11 +470,9 @@ export function createFileShare(
   async function sendDescription(peerId: string, peer: FilePeer) {
     await peer.pc.setLocalDescription();
     // 기존 화면 공유처럼 ICE 후보를 SDP에 포함해 별도 후보 큐를 생략한다.
+    // 가상 네트워크 어댑터 등으로 수집이 늦어지면 3초까지 수집한 후보만 사용한다.
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => finish(new Error("파일 연결 주소 수집 시간이 초과되었습니다.")),
-        10000,
-      );
+      const timer = setTimeout(() => finish(), 3000);
       function finish(error?: Error) {
         clearTimeout(timer);
         peer.pc.removeEventListener("icegatheringstatechange", handleChange);
@@ -750,21 +748,6 @@ export function createFileShare(
         sendControl(transfer.peerId, { type: "accept", id: transfer.fileId });
       } catch (error) {
         fail(id, error);
-      }
-    },
-    reject(id: string) {
-      const transfer = transfers.get(id);
-      if (
-        !transfer ||
-        transfer.direction !== "incoming" ||
-        transfer.status !== "offered"
-      )
-        return;
-      try {
-        sendControl(transfer.peerId, { type: "reject", id: transfer.fileId });
-        update(id, { status: "rejected" });
-      } catch (error) {
-        reportError(error);
       }
     },
     remove(id: string) {

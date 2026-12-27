@@ -50,7 +50,11 @@ export function FileShareProvider({ channelId, session, isEnabled, children }: {
           try { downloadRequestedFiles(value, requestedIds); }
           catch { setError("파일 저장을 시작하지 못했습니다. 다운로드를 다시 눌러 주세요."); }
         },
-        (value) => { if (isActive) setIsReady(value); },
+        (value) => {
+          if (!isActive) return;
+          setIsReady(value);
+          if (value) setError(null);
+        },
         (value) => {
           if (!isActive) return;
           requestedIds.clear();
