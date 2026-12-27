@@ -121,13 +121,15 @@ export function connectChannel(
   let isTracking = false;
   let isTracked = false;
   let hasJoined = false;
-  const timer = setTimeout(
+  let isWaitingForHost = false;
+  let lastState: ChannelSessionState | null = null;
+  let timer = setTimeout(
     () => fail(new Error("채널 연결 시간이 초과되었습니다.")),
     10000,
   );
 
   /**
-   * 채널 구독과 입장 대기를 정리하는 함수.
+   * 채널 구독과 입장 대기를 정리하는 함수. 호스트이면 게스트에게 종료를 먼저 알린다.
    * @returns 채널 해제 완료 시 이행되는 Promise.
    * @throws 채널 해제 결과가 ok가 아닌 경우.
    */
@@ -135,6 +137,11 @@ export function connectChannel(
     if (isClosed) return;
     isClosed = true;
     clearTimeout(timer);
+    if (session.isHost && isTracked) {
+      await channel
+        .send({ type: "broadcast", event: "channel-ended", payload: {} })
+        .catch(console.error);
+    }
     const result = await supabase.removeChannel(channel);
     if (result !== "ok") throw new Error("채널 연결 해제에 실패했습니다.");
   }
@@ -155,6 +162,41 @@ export function connectChannel(
         error instanceof Error ? error.message : "채널 연결에 실패했습니다.",
     });
     void disconnectChannel().catch(console.error);
+  }
+
+  /**
+   * 끊긴 연결의 상태를 표시하고 Realtime의 자동 재연결을 기다리는 함수.
+   * @returns 반환값 없음. 10초 안에 복구되지 않으면 연결 끊김 상태를 전달.
+   */
+  function waitForReconnect() {
+    isSubscribed = false;
+    if (!isTracked || !lastState) return;
+    isTracked = false;
+    isWaitingForHost = false;
+    clearTimeout(timer);
+    lastState = { ...lastState, connection: "degraded" };
+    onStateChange(lastState);
+    timer = setTimeout(() => {
+      if (isClosed || !lastState) return;
+      lastState = { ...lastState, connection: "failed" };
+      onStateChange(lastState);
+    }, 10000);
+  }
+
+  /**
+   * 연결이 끊긴 호스트의 복귀를 기다리는 함수.
+   * @returns 반환값 없음. 30초 안에 복귀하지 않으면 채널 종료 상태를 전달.
+   */
+  function waitForHost() {
+    if (isWaitingForHost || !lastState) return;
+    isWaitingForHost = true;
+    clearTimeout(timer);
+    lastState = { ...lastState, connection: "degraded" };
+    onStateChange(lastState);
+    timer = setTimeout(
+      () => fail(new Error("호스트가 채널을 나갔습니다."), true),
+      30000,
+    );
   }
 
   /**
@@ -200,26 +242,33 @@ export function connectChannel(
       .sort((first, second) => first.id.localeCompare(second.id));
 
     if (!isTracked) {
+      // 재연결 직후 서버에 남아 있는 이전 연결의 본인 정보는 제외한다.
+      const otherHosts = hosts.filter((host) => !host.isSelf);
       if (
         session.isHost &&
-        hosts.some((host) => host.participantId === session.participantId)
+        otherHosts.some((host) => host.participantId === session.participantId)
       ) {
         return;
       }
-      if (session.isHost ? hosts.length > 0 : hosts.length === 0) {
+      if (session.isHost && otherHosts.length > 0) {
         fail(
-          new Error(
-            session.isHost
-              ? "이미 사용 중인 채널 코드입니다. 새 채널을 만들어 주세요."
-              : "호스트가 없는 채널에는 입장할 수 없습니다.",
-          ),
+          new Error("이미 사용 중인 채널 코드입니다. 새 채널을 만들어 주세요."),
+        );
+        return;
+      }
+      if (!session.isHost && !hasJoined && hosts.length === 0) {
+        // 방금 만든 채널은 첫 동기화에 호스트가 없을 수 있어 다음 동기화를 기다린다.
+        clearTimeout(timer);
+        timer = setTimeout(
+          () => fail(new Error("호스트가 없는 채널에는 입장할 수 없습니다.")),
+          5000,
         );
         return;
       }
       isTracking = true;
       try {
         const result = await channel.track(metadata);
-        if (isClosed) return;
+        if (isClosed || !isSubscribed) return;
         if (result !== "ok") throw new Error("참여자 등록에 실패했습니다.");
         isTracked = true;
       } catch (error) {
@@ -233,6 +282,10 @@ export function connectChannel(
 
     if (!participants.some((participant) => participant.isSelf)) return;
     const host = hosts[0];
+    if (!host && hasJoined) {
+      waitForHost();
+      return;
+    }
     if (!host || (session.isHost && !host.isSelf)) {
       fail(
         new Error(
@@ -240,19 +293,20 @@ export function connectChannel(
             ? "이미 사용 중인 채널 코드입니다. 새 채널을 만들어 주세요."
             : "호스트가 채널을 나갔습니다.",
         ),
-        hasJoined && !session.isHost,
       );
       return;
     }
     clearTimeout(timer);
+    isWaitingForHost = false;
     hasJoined = true;
-    onStateChange({
+    lastState = {
       connection: "connected",
       participants,
       title: host.channelTitle || undefined,
       isEnded: false,
       error: null,
-    });
+    };
+    onStateChange(lastState);
   }
 
   /**
@@ -294,12 +348,19 @@ export function connectChannel(
 
   channel
     .on("presence", { event: "sync" }, handlePresenceSync)
+    .on("broadcast", { event: "channel-ended" }, () => {
+      if (!session.isHost) fail(new Error("호스트가 채널을 나갔습니다."), true);
+    })
     .on("broadcast", { event: "chat" }, ({ payload }) => {
       if (isChatBroadcast(payload) && payload.from !== presenceKey)
         receiveMessage(payload);
     })
     .subscribe((status) => {
       if (isClosed) return;
+      if (hasJoined && (status === "CHANNEL_ERROR" || status === "TIMED_OUT")) {
+        waitForReconnect();
+        return;
+      }
       if (status !== "SUBSCRIBED") {
         fail(new Error(`채널 연결에 실패했습니다: ${status}`));
         return;
