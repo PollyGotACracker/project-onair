@@ -52,7 +52,7 @@ export function ShareDialog({ shareUrl }: ShareDialogProps) {
         <Separator />
 
         <div className="flex justify-center py-1">
-          <QrSlot />
+          <QrSlot value={shareUrl} />
         </div>
       </DialogContent>
     </Dialog>
