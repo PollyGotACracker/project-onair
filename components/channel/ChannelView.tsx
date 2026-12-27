@@ -96,7 +96,7 @@ export function ChannelView({ channelId }: ChannelViewProps) {
 
   const participants = channelState.participants;
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
   const shareUrl = `${siteUrl}${getChannelPath(channelId)}`;
 
   if (channelState.isEnded) {
