@@ -49,7 +49,7 @@ cp .env.example .env.local
 | -------------------------------------- | :------: | ---------------------------------------------------- |
 | `NEXT_PUBLIC_SUPABASE_URL`             |   필수   | Supabase 프로젝트 URL                                |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |   필수   | Supabase publishable key                             |
-| `NEXT_PUBLIC_SITE_URL`                 |   선택   | 공유 URL의 기준 주소. 기본값 `http://localhost:3000` |
+| `NEXT_PUBLIC_SITE_URL`                 |   선택   | 공유 URL의 기준 주소. 기본값은 현재 접속한 주소     |
 
 4. 개발 서버를 실행한다.
 
