@@ -10,6 +10,7 @@ import {
 import type { FileTransfer } from "@/types/file";
 import type { ParticipantSession } from "@/types/participant";
 
+/** 상대 참여자와의 파일 공유 연결 정보. */
 interface FilePeer {
   pc: RTCPeerConnection;
   connectionId: string;
@@ -19,6 +20,7 @@ interface FilePeer {
   timer?: ReturnType<typeof setTimeout>;
 }
 
+/** 진행 중인 파일 전송 한 건의 채널과 제한 시간. */
 interface TransferTask {
   channel?: RTCDataChannel;
   abort: AbortController;
@@ -26,6 +28,7 @@ interface TransferTask {
   hasSentEnd?: boolean;
 }
 
+/** 파일 공유 연결을 맺기 위해 교환하는 메시지. */
 interface FileSignal {
   from: string;
   to: string;
@@ -33,6 +36,7 @@ interface FileSignal {
   description: RTCSessionDescriptionInit;
 }
 
+/** 파일 공유 연결 메시지의 형식과 길이를 검사하는 타입 가드. */
 function isFileSignal(value: unknown): value is FileSignal {
   if (typeof value !== "object" || value === null) return false;
   return (
@@ -601,6 +605,12 @@ export function createFileShare(
         }
       }
       publish();
+    } else {
+      // 호스트가 새 접속 ID로 돌아오면 파일을 다시 제안하므로 받지 않은 이전 항목은 제거한다.
+      for (const transfer of transfers.values()) {
+        if (transfer.status !== "complete" && !participants.has(transfer.peerId))
+          removeTransfer(transfer.id);
+      }
     }
     for (const id of peers.keys()) {
       const participant = participants.get(id);

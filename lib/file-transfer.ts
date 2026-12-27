@@ -1,9 +1,14 @@
 import type { FileTransfer } from "@/types/file";
 
+/** 공유할 수 있는 파일 한 개의 최대 크기. */
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/** 참여자가 보관할 수 있는 파일의 총 크기. */
 export const MAX_STORED_BYTES = 100 * 1024 * 1024;
+/** 한 번에 전송하는 청크 크기. */
 const CHUNK_BYTES = 16 * 1024;
+/** 추가 전송을 멈추는 송신 버퍼 크기. */
 const BUFFER_BYTES = 256 * 1024;
+/** 전송 응답을 기다리는 최대 시간. */
 const TIMEOUT_MS = 30000;
 
 /** 수신 확인 바이트를 기준으로 완료 전 99%까지 표시하는 진행률. */
@@ -32,6 +37,7 @@ export function downloadRequestedFiles(files: FileTransfer[], requestedIds: Set<
   }
 }
 
+/** 호스트의 파일 목록에 표시하는 전송 상태 이름. */
 const OUTGOING_STATUS_LABELS: Record<FileTransfer["status"], string> = {
   complete: "완료",
   sending: "전송 중",
