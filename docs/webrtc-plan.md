@@ -650,7 +650,7 @@ function FileDownload({ url, name }: { url: string; name: string }) {
     근거: [getDisplayMedia](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia)
 - **모바일**
   - 카메라 지원으로 기기 화면 공유 지원까지 판단하지 않는다.
-  - 미지원 환경에서는 화면 공유 버튼을 비활성화하고 카메라 공유를 제공한다.
+  - 미지원 환경에서는 화면 공유 버튼을 숨기고 카메라 공유를 제공한다.
   - iOS 브라우저의 기능을 desktop Chrome 버전으로 추정하지 않는다.
   - 실제 기기에서 API 검사와 권한 요청 결과를 확인한다.
     근거: `deep-research-report.md:111`
