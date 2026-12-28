@@ -9,7 +9,10 @@ import {
   ParticipantsSidebar,
 } from "@/components/channel/ParticipantsPanel";
 import { ChannelEnded } from "@/components/channel/ChannelEnded";
-import { ChannelSkeleton } from "@/components/channel/ChannelSkeleton";
+import {
+  ChannelSkeleton,
+  HostScreenSkeleton,
+} from "@/components/channel/ChannelSkeleton";
 import { ChannelTopBar } from "@/components/channel/ChannelTopBar";
 import { TransferSidebar } from "@/components/channel/TransferRegion";
 import { FileShareProvider } from "@/components/channel/FileShareProvider";
@@ -134,7 +137,7 @@ export function ChannelView({ channelId }: ChannelViewProps) {
                   session={participantSession}
                 />
               ) : (
-                <ChannelSkeleton />
+                <HostScreenSkeleton />
               )}
             </div>
             <ParticipantsMain
