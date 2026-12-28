@@ -18,10 +18,10 @@ export function LandingView() {
     <StagePanel
       heading={STAGE_HEADLINE.join(" ")}
       description={
-        <>
+        <span className="font-normal">
           서버 저장 없이 화면을 보고 <br className="lg:hidden" />
           대화하며 파일을 전달하세요.
-        </>
+        </span>
       }
     >
       <CreateChannelButton />

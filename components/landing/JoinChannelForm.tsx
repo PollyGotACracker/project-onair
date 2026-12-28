@@ -39,13 +39,14 @@ export function JoinChannelForm() {
           if (error) setError(null);
         }}
         error={error}
-        className="uppercase not-placeholder-shown:tracking-[0.09em]"
+        isEmphasized
+        className="uppercase placeholder:text-stage-ink/70 not-placeholder-shown:tracking-[0.09em]"
         autoCapitalize="characters"
         maxLength={8}
       >
         <button
           type="submit"
-          className="shrink-0 cursor-pointer rounded-[10px] px-5 text-stage-control font-semibold outline-offset-3 outline-stage-ink focus-visible:outline-2"
+          className="m-1.5 shrink-0 cursor-pointer rounded-[7px] bg-stage-ink px-6 text-stage-control font-semibold text-stage-on-ink outline-offset-3 outline-stage-ink focus-visible:outline-2"
         >
           참여
         </button>

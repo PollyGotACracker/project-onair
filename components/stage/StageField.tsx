@@ -4,6 +4,8 @@ import { cn } from "@/utils/utils";
 interface StageFieldProps extends ComponentProps<"input"> {
   label: string;
   error?: string | null;
+  /** 주요 버튼과 같은 비중으로 표시할지 여부. */
+  isEmphasized?: boolean;
   /** 입력칸 오른쪽에 표시하는 버튼. */
   children?: ReactNode;
 }
@@ -12,6 +14,7 @@ interface StageFieldProps extends ComponentProps<"input"> {
 export function StageField({
   label,
   error,
+  isEmphasized = false,
   children,
   className,
   ...inputProps
@@ -23,13 +26,18 @@ export function StageField({
     <div className="text-left">
       <label
         htmlFor={id}
-        className="mb-[7px] block text-stage-label font-semibold"
+        className={cn(
+          "mb-[7px] block font-semibold",
+          isEmphasized ? "text-stage-control" : "text-stage-label",
+        )}
       >
         {label}
       </label>
       <div
         className={cn(
           "flex h-[clamp(50px,6.2svh,58px)] rounded-[10px] bg-stage-field shadow-xs focus-within:ring-2 focus-within:ring-stage-ink",
+          isEmphasized &&
+            "ring-2 ring-stage-ink focus-within:ring-3 focus-within:ring-stage-accent",
           error && "ring-2 ring-stage-error focus-within:ring-stage-error",
         )}
       >
