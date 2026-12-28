@@ -101,21 +101,26 @@ function waitForIce(peer: ScreenPeer): Promise<void> {
   });
 }
 
+/** 전면(user) 또는 후면(environment) 카메라 방향. */
+export type CameraFacing = "user" | "environment";
+
 /**
  * 카메라 영상과 마이크 음성을 요청하는 함수. 마이크가 없으면 영상만 요청한다.
+ * @param facingMode 사용할 카메라 방향. 생략하면 브라우저 기본 카메라.
  * @returns 카메라 영상을 포함한 스트림.
  * @throws 카메라가 없거나 권한이 거절된 경우.
  */
-async function getCameraStream() {
+async function getCameraStream(facingMode?: CameraFacing) {
+  const video = facingMode ? { facingMode } : true;
   try {
     return await navigator.mediaDevices.getUserMedia({
-      video: true,
+      video,
       audio: true,
     });
   } catch (error) {
     if (!(error instanceof DOMException) || error.name !== "NotFoundError")
       throw error;
-    return navigator.mediaDevices.getUserMedia({ video: true });
+    return navigator.mediaDevices.getUserMedia({ video });
   }
 }
 
@@ -129,7 +134,7 @@ async function getCameraStream() {
  * 준비 완료 시 true를 전달하며 콜백의 반환값은 사용하지 않음.
  * @param onError 연결과 상태 등록 오류를 전달하는 콜백.
  * 오류는 unknown으로 전달하며 콜백의 반환값은 사용하지 않음.
- * @returns start, stop, close 메서드를 가진 화면 공유 제어 객체.
+ * @returns start, switchCamera, stop, close 메서드를 가진 화면 공유 제어 객체.
  */
 export function createScreenShare(
   channelId: string,
@@ -438,11 +443,12 @@ export function createScreenShare(
     /**
      * 사용자 화면 또는 카메라를 캡처하고 게스트별 영상 연결을 시작하는 메서드.
      * @param source 공유할 영상의 종류.
+     * @param facingMode 공유할 카메라의 방향. 생략하면 브라우저 기본 카메라.
      * @returns 캡처와 Presence 등록 완료 시 이행되는 Promise.
      * 게스트 영상 연결 완료까지 기다리지는 않으며 시작 조건 미충족 시 생략.
      * @throws 캡처 미지원, 권한 거절, 영상 없음 또는 상태 등록 실패 시.
      */
-    async start(source: "screen" | "camera") {
+    async start(source: "screen" | "camera", facingMode?: CameraFacing) {
       if (!session.isHost || !isReady || isClosed || isCapturing || stream)
         return;
       const isCamera = source === "camera";
@@ -458,7 +464,7 @@ export function createScreenShare(
       isCapturing = true;
       try {
         const captured = isCamera
-          ? await getCameraStream()
+          ? await getCameraStream(facingMode)
           : await navigator.mediaDevices.getDisplayMedia({
               video: { frameRate: { ideal: 15 } },
               audio: true,
@@ -484,6 +490,49 @@ export function createScreenShare(
         onStream(captured);
         await trackPresence();
         handlePresenceSync();
+      } catch (error) {
+        stop();
+        throw error;
+      } finally {
+        isCapturing = false;
+      }
+    },
+    /**
+     * 공유 중인 카메라를 전면과 후면 사이에서 전환하는 메서드.
+     * 게스트 연결과 음성은 유지하고 영상 트랙만 교체한다.
+     * @returns 모든 게스트 연결의 영상 교체 완료 시 이행되는 Promise.
+     * 카메라 공유 중이 아니거나 다른 캡처가 진행 중이면 생략.
+     * @throws 전환할 카메라를 열지 못한 경우. 이때 공유는 중지된다.
+     */
+    async switchCamera() {
+      const previousStream = stream;
+      const previousTrack = previousStream?.getVideoTracks()[0];
+      const facingMode = previousTrack?.getSettings().facingMode;
+      if (!previousStream || !previousTrack || !facingMode || isCapturing)
+        return;
+      isCapturing = true;
+      try {
+        // 카메라를 동시에 하나만 열 수 있는 기기가 있어 기존 카메라를 먼저 종료한다.
+        previousTrack.stop();
+        const captured = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: facingMode === "user" ? "environment" : "user" },
+        });
+        const track = captured.getVideoTracks()[0];
+        if (stream !== previousStream) {
+          track.stop();
+          return;
+        }
+        track.addEventListener("ended", stop, { once: true });
+        stream = new MediaStream([track, ...previousStream.getAudioTracks()]);
+        onStream(stream);
+        await Promise.all(
+          Array.from(peers.values(), ({ pc }) =>
+            pc
+              .getSenders()
+              .find((sender) => sender.track?.kind === "video")
+              ?.replaceTrack(track),
+          ),
+        );
       } catch (error) {
         stop();
         throw error;
