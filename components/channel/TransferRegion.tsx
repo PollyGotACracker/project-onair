@@ -20,14 +20,14 @@ export function TransferContent({ role }: TransferRegionProps) {
   return (
     <div className="space-y-4 p-4 flex flex-col grow">
       {!isReady ? (
-        <p className="text-xs text-muted-foreground">파일 공유 연결 중…</p>
+        <p className="text-sm text-muted-foreground">파일 공유 연결 중…</p>
       ) : (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           파일당 50 MiB · 총 보관 100 MiB
         </p>
       )}
       {error && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
@@ -35,7 +35,7 @@ export function TransferContent({ role }: TransferRegionProps) {
 
       <Card className="min-h-0 flex-1 animate-in fade-in duration-300">
         <CardHeader>
-          <CardTitle className="text-sm font-medium">공유된 파일</CardTitle>
+          <CardTitle className="text-base font-medium">공유된 파일</CardTitle>
           {role === "host" && (
             <CardAction className="lg:hidden">
               <HostFilePickerButton />
@@ -52,7 +52,7 @@ export function TransferContent({ role }: TransferRegionProps) {
 
 export function TransferSidebar({ role }: TransferRegionProps) {
   return (
-    <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-r border-border lg:flex">
+    <aside className="hidden w-80 shrink-0 flex-col overflow-y-auto border-r border-border lg:flex">
       <TransferContent role={role} />
     </aside>
   );

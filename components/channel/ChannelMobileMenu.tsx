@@ -54,21 +54,21 @@ export function ChannelMobileMenu({
         </SheetHeader>
 
         <div className="flex h-16 items-center justify-between px-4">
-          <span className="text-sm font-medium text-muted-foreground">
+          <span className="text-base font-medium text-muted-foreground">
             연결 상태
           </span>
           <ConnectionPill state={connection} />
         </div>
         <Separator />
         <div className="flex h-16 items-center justify-between px-4">
-          <span className="text-sm font-medium text-muted-foreground">
+          <span className="text-base font-medium text-muted-foreground">
             채널 공유
           </span>
           <ShareDialog shareUrl={shareUrl} />
         </div>
         <Separator />
         <div className="flex h-16 items-center justify-between px-4">
-          <span className="text-sm font-medium text-muted-foreground">
+          <span className="text-base font-medium text-muted-foreground">
             테마
           </span>
           <ThemeToggle />

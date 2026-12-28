@@ -8,6 +8,8 @@ export interface ChatMessage {
   nickname: string;
   /** 메시지를 보낸 참여자의 아바타 인덱스. 참여자 목록의 아바타와 동일한 아이콘을 표시하는 데 사용한다. */
   avatarIndex: number;
+  /** 메시지를 보낸 참여자가 호스트인지 여부. */
+  isHost: boolean;
   /** 현재 화면을 보고 있는 본인이 보낸 메시지인지 여부. */
   isSelf: boolean;
   /** 메시지 본문. */

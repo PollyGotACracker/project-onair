@@ -1,23 +1,24 @@
 "use client";
 
-import { ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { getRandomAvatarIndex } from "@/components/common/ParticipantAvatar";
 import { UnsupportedBrowser } from "@/components/channel/UnsupportedBrowser";
-import { IdentityFields } from "@/components/landing/IdentityFields";
-import { PageHeader } from "@/components/layouts/PageHeader";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useStageView } from "@/components/stage/ShareStageLayout";
+import { StageButton } from "@/components/stage/StageButton";
+import { StageField } from "@/components/stage/StageField";
+import { StagePanel } from "@/components/stage/StagePanel";
+import { subscribeChannelTitle } from "@/supabase/realtime";
 import {
   upsertParticipantSession,
   useParticipantSession,
   type ParticipantSessionSnapshot,
 } from "@/utils/participant";
 import { getChannelPath } from "@/utils/channel";
+
+const LINK_CLASS_NAME =
+  "cursor-pointer p-2 text-stage-link font-medium underline-offset-4 outline-stage-ink hover:underline focus-visible:outline-2";
 
 interface ChannelJoinViewProps {
   channelId: string;
@@ -32,6 +33,8 @@ export function ChannelJoinView({ channelId, isHost }: ChannelJoinViewProps) {
   const [nickname, setNickname] = useState("");
   const [avatarIndex, setAvatarIndex] = useState(0);
   const [title, setTitle] = useState("");
+  // 게스트가 입장하기 전에 받아온 채널 이름
+  const [hostTitle, setHostTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isJoining, setIsJoining] = useState(false);
   // 호스트는 제목 입력 → 닉네임/아바타 설정
@@ -56,7 +59,43 @@ export function ChannelJoinView({ channelId, isHost }: ChannelJoinViewProps) {
     }
   }
 
-  function handleJoin() {
+  useEffect(() => {
+    if (!isHost) return subscribeChannelTitle(channelId, setHostTitle);
+  }, [channelId, isHost]);
+
+  // 터치 기기에서는 키보드가 화면을 가리지 않도록 자동으로 포커스하지 않는다.
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (matchMedia("(pointer: fine)").matches)
+      inputRef.current?.focus({ preventScroll: true });
+  }, [step]);
+
+  const isTitleStep = isHost && step === "title";
+  const channelName = isHost ? title.trim() : hostTitle || channelId;
+  const heading = isHost
+    ? `${(!isTitleStep && channelName) || "새로운"} 채널 생성`
+    : `${channelName} 채널 입장`;
+  const stageView = useMemo(
+    () => ({
+      step,
+      isHost,
+      heading,
+      title,
+      nickname,
+      avatarIndex,
+      onAvatarIndexChange: setAvatarIndex,
+    }),
+    [step, isHost, heading, title, nickname, avatarIndex],
+  );
+  useStageView(stageView);
+
+  function handleTitleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setStep("identity");
+  }
+
+  function handleJoin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     const trimmed = nickname.trim();
     if (!trimmed) {
       setError("닉네임을 입력하세요.");
@@ -69,113 +108,81 @@ export function ChannelJoinView({ channelId, isHost }: ChannelJoinViewProps) {
   }
 
   if (sessionSnapshot.resolved && !("RTCPeerConnection" in window)) {
-    return <UnsupportedBrowser />;
+    return (
+      <div className="absolute inset-0 z-10 flex bg-background text-foreground">
+        <UnsupportedBrowser />
+      </div>
+    );
   }
 
-  const isTitleStep = isHost && step === "title";
-
-  return (
-    <div className="flex flex-1 flex-col">
-      <PageHeader />
-
-      <div className="mx-auto flex w-full max-w-xs flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
-        <div className="space-y-1.5">
-          <h1 className="break-keep text-3xl font-semibold tracking-tight">
-            <span className="font-mono">{channelId}</span>{" "}
-            <span className="whitespace-nowrap">
-              {isHost ? "채널 생성" : "채널 입장"}
-            </span>
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isTitleStep
-              ? "채널 이름을 설정하세요."
-              : "사용할 닉네임과 아바타를 설정하세요."}
-          </p>
-        </div>
-
-        <div className="flex justify-center">
-          <Badge variant={isHost ? "default" : "secondary"}>
-            {isHost ? "호스트" : "게스트"}
-          </Badge>
-        </div>
-
-        {isTitleStep ? (
-          <div className="w-full space-y-2 text-left">
-            <Label
-              htmlFor="channel-title"
-              className="text-xs font-medium text-muted-foreground"
-            >
-              채널 이름 (선택)
-            </Label>
-            <Input
-              id="channel-title"
-              placeholder="채널 이름을 입력하세요"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={30}
-              spellCheck="false"
-            />
-          </div>
-        ) : (
-          <IdentityFields
-            nickname={nickname}
-            onNicknameChange={(value) => {
-              setNickname(value);
-              if (error) setError(null);
-            }}
-            avatarIndex={avatarIndex}
-            onAvatarIndexChange={setAvatarIndex}
-            nicknameError={error}
+  if (isTitleStep) {
+    return (
+      <StagePanel heading={heading} description="채널 이름을 설정하세요.">
+        <form onSubmit={handleTitleSubmit} noValidate>
+          <StageField
+            key="title"
+            ref={inputRef}
+            label="채널 이름 (선택)"
+            placeholder="채널 이름을 입력하세요"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            maxLength={30}
           />
-        )}
-
-        {isTitleStep ? (
-          <Button
-            size="lg"
-            onClick={() => setStep("identity")}
-            className="h-12 w-full gap-2 bg-primary-gradient text-base hover:brightness-110"
-          >
+          <StageButton type="submit" hasArrow className="mt-2.5">
             다음
-            <ArrowRight className="size-4" />
-          </Button>
-        ) : (
-          <Button
-            size="lg"
-            onClick={handleJoin}
-            disabled={isJoining}
-            className="h-12 w-full gap-2 bg-primary-gradient text-base hover:brightness-110"
-          >
-            {isHost ? "채널 생성" : "채널 입장"}
-            {isJoining ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : (
-              <ArrowRight className="size-4" />
-            )}
-          </Button>
-        )}
-
-        <div
-          className={`flex w-full items-center ${
-            isHost && !isTitleStep ? "justify-between" : "justify-center"
-          }`}
-        >
-          {isHost && !isTitleStep && (
-            <button
-              type="button"
-              onClick={() => setStep("title")}
-              className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-            >
-              이전으로
-            </button>
-          )}
-          <Link
-            href="/"
-            className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-          >
+          </StageButton>
+        </form>
+        <div className="mt-[clamp(6px,1.2svh,12px)] flex justify-center">
+          <Link href="/" className={LINK_CLASS_NAME}>
             메인으로
           </Link>
         </div>
+      </StagePanel>
+    );
+  }
+
+  return (
+    <StagePanel
+      heading={heading}
+      description="사용할 닉네임과 아바타를 설정하세요."
+    >
+      <form onSubmit={handleJoin} noValidate>
+        <StageField
+          key="nickname"
+          ref={inputRef}
+          label="닉네임"
+          placeholder="닉네임을 입력하세요"
+          value={nickname}
+          onChange={(event) => {
+            setNickname(event.target.value);
+            if (error) setError(null);
+          }}
+          error={error}
+          maxLength={20}
+        />
+        <StageButton
+          type="submit"
+          hasArrow
+          isLoading={isJoining}
+          className="mt-2.5"
+        >
+          {isHost ? "채널 생성" : "채널 입장"}
+        </StageButton>
+      </form>
+      <div className="mt-[clamp(6px,1.2svh,12px)] flex justify-center gap-7">
+        {isHost && (
+          <button
+            type="button"
+            onClick={() => setStep("title")}
+            className={LINK_CLASS_NAME}
+          >
+            이전으로
+          </button>
+        )}
+        <Link href="/" className={LINK_CLASS_NAME}>
+          메인으로
+        </Link>
       </div>
-    </div>
+    </StagePanel>
   );
 }

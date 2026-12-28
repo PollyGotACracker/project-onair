@@ -2,9 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { StageField } from "@/components/stage/StageField";
 import { getChannelJoinPath } from "@/utils/channel";
 
 const CHANNEL_CODE_PATTERN = /^[A-Z0-9]{8}$/;
@@ -31,41 +29,27 @@ export function JoinChannelForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="w-full space-y-2">
-      <Label
-        htmlFor="channel-code"
-        className="block text-xs font-medium text-muted-foreground"
+    <form onSubmit={handleSubmit} noValidate>
+      <StageField
+        label="코드로 참여하기"
+        placeholder="코드 입력"
+        value={code}
+        onChange={(event) => {
+          setCode(event.target.value);
+          if (error) setError(null);
+        }}
+        error={error}
+        className="uppercase not-placeholder-shown:tracking-[0.09em]"
+        autoCapitalize="characters"
+        maxLength={8}
       >
-        코드로 참여하기
-      </Label>
-      <div className="flex gap-2">
-        <Input
-          id="channel-code"
-          placeholder="코드 입력"
-          value={code}
-          onChange={(event) => {
-            setCode(event.target.value);
-            if (error) setError(null);
-          }}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? "channel-code-error" : undefined}
-          className="font-mono uppercase tracking-widest"
-          maxLength={8}
-          spellCheck="false"
-        />
-        <Button type="submit" variant="outline">
-          참여
-        </Button>
-      </div>
-      {error && (
-        <p
-          id="channel-code-error"
-          className="text-xs text-destructive"
-          role="alert"
+        <button
+          type="submit"
+          className="shrink-0 cursor-pointer rounded-[10px] px-5 text-stage-control font-semibold outline-offset-3 outline-stage-ink focus-visible:outline-2"
         >
-          {error}
-        </p>
-      )}
+          참여
+        </button>
+      </StageField>
     </form>
   );
 }

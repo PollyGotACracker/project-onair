@@ -44,8 +44,8 @@ export function HostDropzone({ className }: HostDropzoneProps) {
         <UploadCloud className="size-5 text-muted-foreground" />
       </div>
       <div className="space-y-1">
-        <p className="text-sm font-medium">파일을 여기에 끌어다 놓으세요</p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base font-medium">파일을 여기에 끌어다 놓으세요</p>
+        <p className="text-base text-muted-foreground">
           또는 아래 버튼으로 선택하세요.
         </p>
       </div>

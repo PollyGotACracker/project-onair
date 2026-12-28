@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--stage-font);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--stage-font);
   --color-status-online: var(--status-online);
   --color-status-pending: var(--status-pending);
   --color-status-offline: var(--status-offline);
@@ -52,29 +52,51 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
-  --text-button-sm: 0.8rem;
+  --text-button-sm: 0.875rem;
   --text-button-sm--line-height: 1.25rem;
+  --color-stage-accent: var(--stage-accent);
+  --color-stage-accent-bright: var(--stage-accent-bright);
+  --color-stage-paper: var(--stage-paper);
+  --color-stage-print: var(--stage-print);
+  --color-stage-wall: var(--stage-wall);
+  --color-stage-on-wall: var(--stage-on-wall);
+  --color-stage-ground: var(--stage-ground);
+  --color-stage-ink: var(--stage-ink);
+  --color-stage-on-ink: var(--stage-on-ink);
+  --color-stage-field: var(--stage-field);
+  --color-stage-hint: var(--stage-hint);
+  --color-stage-error: var(--stage-error);
+  --text-stage-label: 0.9375rem;
+  --text-stage-label--line-height: 1.25rem;
+  --text-stage-link: 1rem;
+  --text-stage-link--line-height: 1.5rem;
+  --text-stage-control: 1.125rem;
+  --text-stage-control--line-height: 1.5rem;
+  --text-stage-body: clamp(1.0625rem, 1.32vw, 1.25rem);
+  --text-stage-body--line-height: 1.5;
+  --text-stage-brand: clamp(1.25rem, 1.6vw, 1.5625rem);
+  --text-stage-brand--line-height: 1.4;
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.47 0.19 264);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.47 0.19 264 / 50%);
+  --background: #f1ebe2;
+  --foreground: #1b181d;
+  --card: #faf7f2;
+  --card-foreground: #1b181d;
+  --popover: #faf7f2;
+  --popover-foreground: #1b181d;
+  --primary: #2356c4;
+  --primary-foreground: #ffffff;
+  --secondary: #e2d9cd;
+  --secondary-foreground: #1b181d;
+  --muted: #e5ddd2;
+  --muted-foreground: #625b5f;
+  --accent: #e2d9cd;
+  --accent-foreground: #1b181d;
+  --destructive: #a8281a;
+  --border: #d5cabd;
+  --input: #c6bbae;
+  --ring: rgb(35 86 196 / 50%);
   --status-online: oklch(0.72 0.15 150);
   --status-pending: oklch(0.78 0.13 80);
   --status-offline: oklch(0.62 0.02 260);
@@ -84,7 +106,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.5rem;
+  --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -93,27 +115,71 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* 무대: 벽면과 스크린 (테마 공통, 캔버스에서도 사용) */
+  --stage-font:
+    Pretendard, "Pretendard Variable", var(--font-geist-sans), "Noto Sans KR",
+    sans-serif;
+  --stage-accent: #2356c4;
+  --stage-accent-bright: #6f9dff;
+  --stage-selection: #cdd5e3;
+  --stage-wall: #1c191e;
+  --stage-on-wall: #f3ece3;
+  --stage-on-wall-muted: #b9b0b5;
+  --stage-bubble: #3b353f;
+  --stage-track: #4a434f;
+  --stage-person: #cfc6c4;
+  --stage-paper: #f1ebe2;
+  --stage-paper-fold: #bfb3a6;
+  --stage-paper-tint: #ddd0c1;
+  --stage-paper-line: #8d8279;
+  --stage-print: #1b181d;
+  --stage-placeholder: #b5aaa0;
+  --stage-title-bar: #ddd4c8;
+
+  /* 무대: 바닥과 입력 영역 */
+  --stage-ground: #aca49e;
+  --stage-ink: #1b181d;
+  --stage-on-ink: #fbf8f4;
+  --stage-field: #faf7f2;
+  --stage-hint: #665f63;
+  --stage-error: #74140a;
+
+  /* 무대: 벽과 바닥이 만나는 위치와 입력 영역까지의 간격 */
+  --stage-height: max(100svh, 560px);
+  --stage-floor: calc(var(--stage-height) - clamp(332px, 46svh, 460px));
+  --stage-gap: clamp(48px, 10.5svh, 116px);
+}
+
+@media (max-width: 899px), (orientation: portrait) {
+  :root {
+    --stage-floor: min(
+      calc(var(--stage-height) - 338px),
+      calc(67vw + 192px)
+    );
+    --stage-gap: clamp(36px, 8svh, 84px);
+  }
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.7 0.16 264);
-  --primary-foreground: oklch(0.145 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.7 0.16 264 / 50%);
+  --background: #1c191e;
+  --foreground: #f3eee8;
+  --card: #262229;
+  --card-foreground: #f3eee8;
+  --popover: #2b272e;
+  --popover-foreground: #f3eee8;
+  --primary: #6f9dff;
+  --primary-foreground: #1b181d;
+  --secondary: #3b353f;
+  --secondary-foreground: #f3eee8;
+  --muted: #332e37;
+  --muted-foreground: #b9b0b5;
+  --accent: #3b353f;
+  --accent-foreground: #f3eee8;
+  --destructive: #ff9b85;
+  --border: rgb(243 236 227 / 14%);
+  --input: rgb(243 236 227 / 20%);
+  --ring: rgb(111 157 255 / 50%);
   --status-online: oklch(0.75 0.16 150);
   --status-pending: oklch(0.8 0.14 80);
   --status-offline: oklch(0.55 0.02 260);
@@ -131,6 +197,12 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --stage-ground: #2b282d;
+  --stage-ink: #f3eee8;
+  --stage-on-ink: #1b181d;
+  --stage-field: #565059;
+  --stage-hint: #d2cac7;
+  --stage-error: #ffb4a0;
 }
 
 @layer base {
@@ -139,12 +211,6 @@
   }
   body {
     @apply bg-background text-foreground;
-    background-image: radial-gradient(
-      1100px circle at 50% -12%,
-      color-mix(in oklch, var(--foreground) 5%, transparent),
-      transparent 60%
-    );
-    background-attachment: fixed;
   }
   html {
     @apply font-sans;
@@ -165,71 +231,6 @@
     color-mix(in oklch, var(--primary) 70%, transparent),
     color-mix(in oklch, var(--primary) 30%, transparent)
   );
-}
-
-/* 랜딩 배경 */
-@utility bg-landing-gradient {
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in oklch, var(--primary) 26%, var(--background)),
-    var(--background) 70%
-  );
-}
-
-/* 랜딩 배경의 메시 구조 */
-@keyframes mesh-pulse {
-  0% {
-    clip-path: circle(0% at 50% 45%);
-    opacity: 0.5;
-  }
-  60% {
-    opacity: 0.35;
-  }
-  100% {
-    clip-path: circle(85% at 50% 45%);
-    opacity: 0;
-  }
-}
-
-@utility animate-mesh-pulse {
-  animation: mesh-pulse 5.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-/* 랜딩 배경의 중앙 빛 요소 */
-@keyframes mesh-core {
-  0%,
-  100% {
-    transform: translate(-50%, -50%) scale(0.85);
-    opacity: 0.18;
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.2);
-    opacity: 0.4;
-  }
-}
-
-@utility animate-mesh-core {
-  animation: mesh-core 5.5s ease-in-out infinite;
-}
-
-/* 참여자 아바타 랜덤 선택 애니메이션 */
-@keyframes avatar-pop {
-  0% {
-    transform: scale(0.7) rotate(-8deg);
-    opacity: 0.4;
-  }
-  60% {
-    transform: scale(1.08) rotate(4deg);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1) rotate(0deg);
-    opacity: 1;
-  }
-}
-
-@utility animate-avatar-pop {
-  animation: avatar-pop 0.35s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,6 +2,7 @@ import { createClient } from "@/database/client";
 import type { ConnectionState } from "@/types/channel";
 import type { ChatMessage } from "@/types/message";
 import type { Participant, ParticipantSession } from "@/types/participant";
+import { getErrorMessage } from "@/utils/error";
 
 interface ChannelPresence {
   participantId: string;
@@ -84,6 +85,37 @@ function isChatBroadcast(value: unknown): value is ChatBroadcast {
 }
 
 /**
+ * 입장하기 전에 호스트가 설정한 방 제목을 구독하는 함수.
+ * 참여자로 등록하지 않으므로 다른 참여자의 목록에 표시되지 않는다.
+ * @param channelId 조회할 방 코드.
+ * @param onTitleChange 방 제목을 전달하는 콜백. 호스트나 제목이 없으면 빈 문자열을 전달.
+ * @returns 구독 해제 함수.
+ */
+export function subscribeChannelTitle(
+  channelId: string,
+  onTitleChange: (title: string) => void,
+) {
+  const supabase = createClient(false);
+  const channel = supabase.channel(`channel:${channelId}`);
+  channel
+    .on("presence", { event: "sync" }, () => {
+      const host = Object.entries(
+        channel.presenceState<Record<string, unknown>>(),
+      )
+        .sort(([firstId], [secondId]) => firstId.localeCompare(secondId))
+        .flatMap<unknown>(([, entries]) => entries)
+        .filter(isChannelPresence)
+        .find((participant) => participant.isHost);
+      onTitleChange(host?.channelTitle.trim() ?? "");
+    })
+    .subscribe();
+
+  return () => {
+    void supabase.removeChannel(channel).catch(console.error);
+  };
+}
+
+/**
  * Presence로 방을 개설하거나 호스트가 있는 방에 입장하는 함수.
  * @param channelId 접속할 방 코드.
  * @param session 현재 참여자의 세션과 생성 의도.
@@ -159,7 +191,7 @@ export function connectChannel(
       participants: [],
       isEnded,
       error:
-        error instanceof Error ? error.message : "채널 연결에 실패했습니다.",
+        getErrorMessage(error, "채널 연결에 실패했습니다."),
     });
     void disconnectChannel().catch(console.error);
   }
@@ -314,13 +346,20 @@ export function connectChannel(
    * @param message 보낸 참여자의 정보와 본문.
    * @returns 반환값 없음.
    */
-  function receiveMessage({ from, nickname, avatarIndex, body }: ChatBroadcast) {
+  function receiveMessage({
+    from,
+    nickname,
+    avatarIndex,
+    isHost,
+    body,
+  }: ChatBroadcast) {
     if (isClosed) return;
     onMessage({
       id: crypto.randomUUID(),
       participantId: from,
       nickname,
       avatarIndex,
+      isHost,
       isSelf: from === presenceKey,
       body,
       sentAt: Date.now(),

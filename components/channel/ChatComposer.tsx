@@ -34,7 +34,7 @@ export function ChatComposer({ onSendMessage }: ChatComposerProps) {
       className="flex flex-wrap items-center gap-1.5 border-t border-border p-2"
     >
       {error && (
-        <p role="alert" className="w-full text-xs text-destructive">
+        <p role="alert" className="w-full text-sm text-destructive">
           {error}
         </p>
       )}
@@ -44,11 +44,12 @@ export function ChatComposer({ onSendMessage }: ChatComposerProps) {
         placeholder="메시지를 입력하세요"
         aria-label="채팅 메시지 입력"
         maxLength={MAX_CHAT_LENGTH}
-        className="flex-1"
+        className="h-10 flex-1 md:text-base"
       />
       <Button
         type="submit"
         size="icon"
+        className="size-10"
         aria-label="전송"
         disabled={!value.trim()}
       >

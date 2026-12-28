@@ -52,12 +52,12 @@ export function ShareDialog({ shareUrl }: ShareDialogProps) {
         </DialogHeader>
 
         <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">채널 코드</span>
+          <span className="text-base text-muted-foreground">채널 코드</span>
           <ChannelCode code={channelId.toUpperCase()} />
         </div>
 
         <div className="flex gap-2">
-          <Input readOnly value={shareUrl} className="font-mono text-xs" />
+          <Input readOnly value={shareUrl} className="font-mono text-sm" />
           <CopyButton value={shareUrl} className="h-8" />
         </div>
 

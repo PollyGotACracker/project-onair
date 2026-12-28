@@ -25,14 +25,14 @@ export function FileRow({
           fileName={fileName}
           className="mt-0.5 size-4 shrink-0 text-muted-foreground"
         />
-        <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{fileName}</p>
+        <p className="min-w-0 flex-1 text-base font-medium [overflow-wrap:anywhere]">{fileName}</p>
       </div>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <span className="shrink-0 font-mono text-xs text-muted-foreground">
+          <span className="shrink-0 text-sm text-muted-foreground">
             {sizeLabel}
           </span>
-          {statusLabel && <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{statusLabel}</p>}
+          {statusLabel && <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{statusLabel}</p>}
         </div>
         {actions && (
           <div className="flex shrink-0 items-center gap-1">{actions}</div>

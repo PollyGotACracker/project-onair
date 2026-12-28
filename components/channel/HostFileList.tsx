@@ -9,8 +9,8 @@ import { getOutgoingFileGroups } from "@/lib/file-transfer";
 export function HostFileList() {
   const { files, remove, isReady } = useFileShare();
   const fileGroups = getOutgoingFileGroups(files);
-  if (!isReady && fileGroups.length === 0) return <p className="p-4 text-sm text-muted-foreground">파일 공유를 준비 중입니다…</p>;
-  if (fileGroups.length === 0) return <p className="p-4 text-sm text-muted-foreground">공유할 파일을 선택하세요.</p>;
+  if (!isReady && fileGroups.length === 0) return <p className="p-4 text-base text-muted-foreground">파일 공유를 준비 중입니다…</p>;
+  if (fileGroups.length === 0) return <p className="p-4 text-base text-muted-foreground">아직 공유된 파일이 없습니다.</p>;
   return (
     <ScrollArea className="h-full">
       <div className="divide-y divide-border border-b border-border">

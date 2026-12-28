@@ -1,3 +1,4 @@
+import { CrownIcon } from "@/components/common/CrownIcon";
 import { ParticipantAvatar } from "@/components/common/ParticipantAvatar";
 import { cn } from "@/utils/utils";
 import type { ChatMessage } from "@/types/message";
@@ -20,11 +21,16 @@ export function ChatMessageRow({ message }: ChatMessageRowProps) {
       )}
     >
       {!message.isSelf && (
-        <ParticipantAvatar
-          nickname={message.nickname}
-          avatarIndex={message.avatarIndex}
-          className="size-7 shrink-0"
-        />
+        <div className="relative shrink-0">
+          {message.isHost && (
+            <CrownIcon className="absolute bottom-full left-1/2 mb-0.5 w-4 -translate-x-1/2 text-primary" />
+          )}
+          <ParticipantAvatar
+            nickname={message.nickname}
+            avatarIndex={message.avatarIndex}
+            className="size-8"
+          />
+        </div>
       )}
       <div
         className={cn(
@@ -33,21 +39,22 @@ export function ChatMessageRow({ message }: ChatMessageRowProps) {
         )}
       >
         {!message.isSelf && (
-          <span className="px-0.5 text-xs text-muted-foreground">
+          <span className="px-0.5 text-sm text-muted-foreground">
             {message.nickname}
+            {message.isHost && <span className="sr-only"> (호스트)</span>}
           </span>
         )}
         <div
           className={cn(
-            "rounded-lg px-2.5 py-1.5 text-sm break-words",
+            "rounded-lg px-3 py-2 text-base break-words",
             message.isSelf
-              ? "bg-primary text-primary-foreground"
+              ? "bg-stage-accent text-white"
               : "bg-muted text-foreground",
           )}
         >
           {message.body}
         </div>
-        <span className="px-0.5 text-2xs text-muted-foreground">
+        <span className="px-0.5 text-xs text-muted-foreground">
           {TIME_FORMATTER.format(message.sentAt)}
         </span>
       </div>
