@@ -44,7 +44,7 @@ export function ChannelMobileMenu({
       </SheetTrigger>
       <SheetContent
         side="right"
-        className="flex w-72 max-w-[85vw] flex-col gap-0 overflow-y-auto p-0"
+        className="dark bg-stage-wall text-foreground flex w-72 max-w-[85vw] flex-col gap-0 overflow-y-auto p-0"
       >
         <SheetHeader className="border-b border-border">
           <SheetTitle>메뉴</SheetTitle>

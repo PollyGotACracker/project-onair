@@ -5,7 +5,7 @@ const PARTICIPANT_ROW_COUNT = 3;
 /** 채널 연결 중 화면 공유 영역에 표시되는 스켈레톤. */
 export function HostScreenSkeleton() {
   return (
-    <div className="flex size-full flex-col items-center justify-center gap-2 bg-card px-6">
+    <div className="flex size-full flex-col items-center justify-center gap-2 bg-stage-paper px-6 dark:bg-card">
       <Skeleton className="size-8" />
       <Skeleton className="h-6 w-80 max-w-full" />
     </div>
@@ -43,7 +43,7 @@ export function ChannelSkeleton() {
         </div>
       </div>
       <div className="flex min-h-0 w-full flex-1">
-        <div className="hidden w-80 shrink-0 flex-col gap-3 border-r border-border px-4 pt-2 pb-4 lg:flex">
+        <div className="dark hidden w-80 shrink-0 flex-col bg-stage-wall gap-3 border-r border-border px-4 pt-2 pb-4 lg:flex">
           <Skeleton className="my-1 h-7 w-24" />
           <Skeleton className="h-58 w-full rounded-lg" />
           <Skeleton className="w-full flex-1 rounded-xl" />
@@ -53,11 +53,11 @@ export function ChannelSkeleton() {
           <div className="min-h-0 flex-1">
             <HostScreenSkeleton />
           </div>
-          <div className="min-h-0 flex-1 lg:hidden">
+          <div className="dark min-h-0 flex-1 bg-stage-wall lg:hidden">
             <ParticipantsSkeleton />
           </div>
         </div>
-        <div className="hidden w-80 shrink-0 border-l border-border lg:block">
+        <div className="dark hidden w-80 shrink-0 border-l border-border bg-stage-wall lg:block">
           <ParticipantsSkeleton />
         </div>
       </div>

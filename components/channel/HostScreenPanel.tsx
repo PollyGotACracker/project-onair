@@ -124,7 +124,7 @@ export function HostScreenPanel({
     <div className="relative flex size-full items-center justify-center animate-in fade-in duration-300">
       <div
         id={HOST_SCREEN_STAGE_ID}
-        className={`flex size-full items-center justify-center ${isSharing ? "bg-black" : "bg-card"}`}
+        className={`flex size-full items-center justify-center ${isSharing ? "bg-black" : "bg-stage-paper dark:bg-card"}`}
       >
         <video
           ref={videoRef}

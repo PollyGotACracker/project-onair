@@ -37,7 +37,7 @@ export function TransferContent({ role }: TransferRegionProps) {
 
 export function TransferSidebar({ role }: TransferRegionProps) {
   return (
-    <aside className="hidden w-80 shrink-0 flex-col overflow-y-auto border-r border-border lg:flex">
+    <aside className="dark bg-stage-wall text-foreground hidden w-80 shrink-0 flex-col overflow-y-auto border-r border-border lg:flex">
       <TransferContent role={role} />
     </aside>
   );

@@ -71,7 +71,7 @@ export function ParticipantsMain({
   onSendMessage,
 }: ParticipantsProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col lg:hidden">
+    <div className="dark bg-stage-wall text-foreground flex min-h-0 flex-1 flex-col lg:hidden">
       <ParticipantsTabs
         participants={participants}
         messages={messages}
@@ -88,7 +88,7 @@ export function ParticipantsSidebar({
   onSendMessage,
 }: ParticipantsProps) {
   return (
-    <aside className="hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-border lg:flex">
+    <aside className="dark bg-stage-wall text-foreground hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-border lg:flex">
       <ParticipantsTabs
         participants={participants}
         messages={messages}
