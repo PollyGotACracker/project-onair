@@ -1,10 +1,11 @@
 "use client";
 
-import { MonitorX, SwitchCamera } from "lucide-react";
+import { AlertTriangle, MonitorX, SwitchCamera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { type CameraFacing, createScreenShare } from "@/lib/screen-share";
 import type { ParticipantSession } from "@/types/participant";
+import { getErrorMessage } from "@/utils/error";
 
 interface HostScreenPanelProps {
   role: "host" | "participant";
@@ -33,9 +34,7 @@ export function HostScreenPanel({
   const canShareScreen = Boolean(navigator.mediaDevices?.getDisplayMedia);
 
   function handleError(value: unknown) {
-    setError(
-      value instanceof Error ? value.message : "화면 공유에 실패했습니다.",
-    );
+    setError(getErrorMessage(value, "화면 공유에 실패했습니다."));
   }
 
   useEffect(() => {
@@ -60,7 +59,9 @@ export function HostScreenPanel({
               value.name === "NotAllowedError"
             ) {
               video.muted = true;
-              void video.play().catch(handleError);
+              void video
+                .play()
+                .catch(() => setError("영상을 재생하지 못했습니다."));
             }
           });
         },
@@ -123,7 +124,7 @@ export function HostScreenPanel({
     <div className="relative flex size-full items-center justify-center animate-in fade-in duration-300">
       <div
         id={HOST_SCREEN_STAGE_ID}
-        className="flex aspect-video h-full max-w-full items-center justify-center rounded-lg bg-muted/30"
+        className={`flex size-full items-center justify-center ${isSharing ? "bg-black" : "bg-stage-paper dark:bg-card"}`}
       >
         <video
           ref={videoRef}
@@ -133,9 +134,9 @@ export function HostScreenPanel({
           className={`size-full object-contain ${isSharing ? "" : "hidden"}`}
         />
         {!isSharing && (
-          <div className="flex flex-col items-center gap-2 text-center text-muted-foreground">
+          <div className="flex flex-col items-center gap-2 px-6 text-center break-keep text-muted-foreground">
             <MonitorX className="size-8" />
-            <p className="text-sm">
+            <p className="text-base">
               {role === "host"
                 ? `${canShareScreen ? "화면 또는 카메라" : "카메라"} 공유를 시작하면 여기에 표시됩니다.`
                 : "호스트가 화면 또는 카메라 공유를 시작하면 여기에 표시됩니다."}
@@ -144,7 +145,7 @@ export function HostScreenPanel({
         )}
       </div>
       {role === "host" && (
-        <div className="absolute top-3 right-3 flex gap-2">
+        <div className="absolute top-3 right-3 flex gap-2 lg:top-5 lg:right-5">
           {isSharing ? (
             <>
               {/* 방향 정보가 없는 데스크톱 웹캠과 화면 공유에서는 전환 버튼을 표시하지 않는다. */}
@@ -214,8 +215,9 @@ export function HostScreenPanel({
       {error && (
         <p
           role="alert"
-          className="absolute bottom-3 left-3 right-3 rounded-md bg-background/90 p-2 text-sm text-destructive"
+          className="absolute inset-x-3 bottom-3 flex items-start gap-2 rounded-md lg:inset-x-5 lg:bottom-5 bg-background/90 px-4 py-3 text-base break-keep text-destructive"
         >
+          <AlertTriangle className="mt-1 size-4 shrink-0" />
           {error}
         </p>
       )}

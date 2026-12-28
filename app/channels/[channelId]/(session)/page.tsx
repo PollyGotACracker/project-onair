@@ -9,7 +9,7 @@ export async function generateMetadata(
 ): Promise<Metadata> {
   const { channelId } = await props.params;
   return {
-    title: `Channel ${channelId.toUpperCase()}`,
+    title: `채널 ${channelId.toUpperCase()}`,
     robots: { index: false, follow: false },
   };
 }

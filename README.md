@@ -82,8 +82,10 @@ pnpm build
 ├── components/
 │   ├── channel/         채널 화면 컴포넌트
 │   ├── landing/         랜딩 화면 컴포넌트
+│   ├── stage/           랜딩과 입장 화면의 3D 배경과 공통 입력 컴포넌트
 │   └── ui/              공통 UI 컴포넌트
 ├── lib/
+│   ├── share-stage/     랜딩과 입장 화면의 WebGL 렌더링과 표시 문구
 │   ├── screen-share.ts  화면 공유 WebRTC 연결
 │   ├── file-share.ts    파일 전송 연결과 상태 관리
 │   └── file-transfer.ts 파일 청크 송수신

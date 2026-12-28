@@ -11,7 +11,7 @@ export async function generateMetadata(
   const searchParams = await props.searchParams;
   const isHost = searchParams.intent === "host";
   return {
-    title: `Channel ${channelId.toUpperCase()} ${isHost ? "생성" : "입장"}`,
+    title: `채널 ${channelId.toUpperCase()} ${isHost ? "생성" : "입장"}`,
     robots: { index: false, follow: false },
   };
 }

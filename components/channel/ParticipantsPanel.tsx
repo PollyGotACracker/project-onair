@@ -32,9 +32,9 @@ function ParticipantsTabs({
   onSendMessage,
 }: ParticipantsProps) {
   return (
-    <Tabs defaultValue="participants" className="min-h-0 flex-1">
-      <div className="flex items-center gap-2 border-b border-border p-2">
-        <TabsList className="flex-1 p-0">
+    <Tabs defaultValue="participants" className="min-h-0 flex-1 gap-0">
+      <div className="flex items-center gap-2 p-2 pb-0">
+        <TabsList className="flex-1 p-0 group-data-horizontal/tabs:h-9">
           <TabsTrigger value="participants" className="gap-1.5">
             참여자
             <Badge variant="secondary">{participants.length}</Badge>
@@ -44,7 +44,7 @@ function ParticipantsTabs({
         </TabsList>
         <Button
           variant="outline"
-          size="icon-sm"
+          size="icon-lg"
           aria-label="전체 화면 보기"
           onClick={handleFullscreen}
         >
@@ -71,7 +71,7 @@ export function ParticipantsMain({
   onSendMessage,
 }: ParticipantsProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col lg:hidden">
+    <div className="dark bg-stage-wall text-foreground flex min-h-0 flex-1 flex-col lg:hidden">
       <ParticipantsTabs
         participants={participants}
         messages={messages}
@@ -88,7 +88,7 @@ export function ParticipantsSidebar({
   onSendMessage,
 }: ParticipantsProps) {
   return (
-    <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-l border-border lg:flex">
+    <aside className="dark bg-stage-wall text-foreground hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-border lg:flex">
       <ParticipantsTabs
         participants={participants}
         messages={messages}

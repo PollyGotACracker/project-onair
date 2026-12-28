@@ -50,7 +50,7 @@ export function LeaveButton() {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="ghost" size="icon" aria-label="Channel 나가기" />
+          <Button variant="ghost" size="icon" aria-label="채널 나가기" />
         }
       >
         <LogOut className="size-4" />
@@ -63,7 +63,7 @@ export function LeaveButton() {
           </DialogDescription>
         </DialogHeader>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-base text-destructive">
             {error}
           </p>
         )}

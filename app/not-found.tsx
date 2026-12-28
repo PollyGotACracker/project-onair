@@ -19,7 +19,7 @@ export default function NotFound() {
           </div>
           <CardTitle>이 페이지를 찾을 수 없습니다</CardTitle>
           <CardDescription>
-            주소가 잘못되었거나 Channel이 이미 닫혔을 수 있습니다.
+            주소가 잘못되었거나 채널이 이미 닫혔을 수 있습니다.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -10,8 +10,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/utils/utils";
 
-export function ThemeToggle() {
+interface ThemeToggleProps {
+  className?: string;
+}
+
+export function ThemeToggle({ className }: ThemeToggleProps) {
   const { theme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -21,7 +26,12 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <Button variant="ghost" size="icon" aria-hidden className="opacity-0" />
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-hidden
+        className={cn(className, "opacity-0")}
+      />
     );
   }
 
@@ -37,7 +47,14 @@ export function ThemeToggle() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon" aria-label="테마 변경" />}
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="테마 변경"
+            className={className}
+          />
+        }
       >
         {icon}
       </DropdownMenuTrigger>

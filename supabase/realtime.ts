@@ -1,7 +1,9 @@
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/database/client";
 import type { ConnectionState } from "@/types/channel";
 import type { ChatMessage } from "@/types/message";
 import type { Participant, ParticipantSession } from "@/types/participant";
+import { getErrorMessage } from "@/utils/error";
 
 interface ChannelPresence {
   participantId: string;
@@ -15,6 +17,9 @@ interface ChatBroadcast extends ChannelPresence {
   from: string;
   body: string;
 }
+
+/** 첫 Presence 동기화에 호스트가 없을 때 다음 동기화를 기다리는 시간(밀리초). */
+const HOST_LOOKUP_MS = 1500;
 
 /** 채팅 메시지 한 건의 최대 글자 수. */
 export const MAX_CHAT_LENGTH = 500;
@@ -84,6 +89,90 @@ function isChatBroadcast(value: unknown): value is ChatBroadcast {
 }
 
 /**
+ * 구독 중인 방의 Presence에서 호스트가 설정한 제목을 찾는 함수.
+ * @param channel Presence를 구독 중인 Realtime 채널.
+ * @returns 방 제목. 제목이 없으면 빈 문자열, 호스트가 없으면 null.
+ */
+function findHostTitle(channel: RealtimeChannel): string | null {
+  const host = Object.entries(channel.presenceState<Record<string, unknown>>())
+    .sort(([firstId], [secondId]) => firstId.localeCompare(secondId))
+    .flatMap<unknown>(([, entries]) => entries)
+    .filter(isChannelPresence)
+    .find((participant) => participant.isHost);
+  return host ? host.channelTitle.trim() : null;
+}
+
+/**
+ * 조회용 채널을 해제하고 클라이언트의 타이머와 이벤트를 정리하는 함수.
+ * @param supabase 조회에만 사용한 클라이언트.
+ * @param channel 해제할 Realtime 채널.
+ */
+function closeClient(
+  supabase: ReturnType<typeof createClient>,
+  channel: RealtimeChannel,
+) {
+  void supabase.removeChannel(channel).catch(console.error);
+  supabase.auth.dispose();
+}
+
+/**
+ * 코드에 해당하는 방에 호스트가 있는지 확인하는 함수.
+ * 참여자로 등록하지 않으므로 다른 참여자의 목록에 표시되지 않는다.
+ * @param channelId 확인할 방 코드.
+ * @returns 호스트가 있는지 여부로 이행되는 Promise.
+ * @throws 연결에 실패하거나 10초 안에 연결되지 않은 경우.
+ */
+export async function hasChannelHost(channelId: string): Promise<boolean> {
+  const supabase = createClient(false);
+  const channel = supabase.channel(`channel:${channelId}`);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<boolean>((resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("채널 연결 시간이 초과되었습니다.")),
+        10000,
+      );
+      channel
+        .on("presence", { event: "sync" }, () => {
+          clearTimeout(timer);
+          if (findHostTitle(channel) !== null) resolve(true);
+          // 방금 만든 채널은 첫 동기화에 호스트가 없을 수 있어 다음 동기화를 기다린다.
+          else timer = setTimeout(() => resolve(false), HOST_LOOKUP_MS);
+        })
+        .subscribe((status) => {
+          if (status !== "SUBSCRIBED")
+            reject(new Error(`채널 연결에 실패했습니다: ${status}`));
+        });
+    });
+  } finally {
+    clearTimeout(timer);
+    closeClient(supabase, channel);
+  }
+}
+
+/**
+ * 입장하기 전에 호스트가 설정한 방 제목을 구독하는 함수.
+ * 참여자로 등록하지 않으므로 다른 참여자의 목록에 표시되지 않는다.
+ * @param channelId 조회할 방 코드.
+ * @param onTitleChange 방 제목을 전달하는 콜백. 호스트나 제목이 없으면 빈 문자열을 전달.
+ * @returns 구독 해제 함수.
+ */
+export function subscribeChannelTitle(
+  channelId: string,
+  onTitleChange: (title: string) => void,
+) {
+  const supabase = createClient(false);
+  const channel = supabase.channel(`channel:${channelId}`);
+  channel
+    .on("presence", { event: "sync" }, () => {
+      onTitleChange(findHostTitle(channel) ?? "");
+    })
+    .subscribe();
+
+  return () => closeClient(supabase, channel);
+}
+
+/**
  * Presence로 방을 개설하거나 호스트가 있는 방에 입장하는 함수.
  * @param channelId 접속할 방 코드.
  * @param session 현재 참여자의 세션과 생성 의도.
@@ -143,6 +232,7 @@ export function connectChannel(
         .catch(console.error);
     }
     const result = await supabase.removeChannel(channel);
+    supabase.auth.dispose();
     if (result !== "ok") throw new Error("채널 연결 해제에 실패했습니다.");
   }
 
@@ -159,7 +249,7 @@ export function connectChannel(
       participants: [],
       isEnded,
       error:
-        error instanceof Error ? error.message : "채널 연결에 실패했습니다.",
+        getErrorMessage(error, "채널 연결에 실패했습니다."),
     });
     void disconnectChannel().catch(console.error);
   }
@@ -314,13 +404,20 @@ export function connectChannel(
    * @param message 보낸 참여자의 정보와 본문.
    * @returns 반환값 없음.
    */
-  function receiveMessage({ from, nickname, avatarIndex, body }: ChatBroadcast) {
+  function receiveMessage({
+    from,
+    nickname,
+    avatarIndex,
+    isHost,
+    body,
+  }: ChatBroadcast) {
     if (isClosed) return;
     onMessage({
       id: crypto.randomUUID(),
       participantId: from,
       nickname,
       avatarIndex,
+      isHost,
       isSelf: from === presenceKey,
       body,
       sentAt: Date.now(),
