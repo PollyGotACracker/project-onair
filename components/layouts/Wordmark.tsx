@@ -1,4 +1,5 @@
 import { ServiceIcon } from "@/components/common/ServiceIcon";
+import { SERVICE_NAME } from "@/lib/service";
 import { cn } from "@/utils/utils";
 
 interface WordmarkProps {
@@ -14,7 +15,7 @@ export function Wordmark({ className }: WordmarkProps) {
       )}
     >
       <ServiceIcon className="h-[1.4em] w-auto" />
-      slipfile
+      {SERVICE_NAME}
     </span>
   );
 }
