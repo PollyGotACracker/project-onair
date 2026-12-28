@@ -7,7 +7,7 @@ interface StageCursorProps {
   className: string;
 }
 
-/** 이름표가 있는 사용자 커서. 위치와 이름은 무대에서 지정한다. */
+/** 이름표가 있는 V자 모양의 사용자 커서. 위치와 이름은 무대에서 지정한다. */
 export function StageCursor({ ref, className }: StageCursorProps) {
   return (
     <div
@@ -19,11 +19,11 @@ export function StageCursor({ ref, className }: StageCursorProps) {
       )}
     >
       <svg
-        viewBox="0 0 22 27"
-        className="h-[21px] w-[17px] shrink-0 sm:h-[27px] sm:w-[22px]"
+        viewBox="0 0 24 24"
+        className="size-5 shrink-0 sm:size-[26px]"
       >
         <path
-          d="M2 2V21.2L6.9 16.8 10.2 24.4 14 22.8 10.7 15.3 17.4 15Z"
+          d="M2.6 2.6 21.4 9.4 12.6 12.6 9.4 21.4Z"
           fill="currentColor"
           stroke="#fff"
           strokeWidth="2"

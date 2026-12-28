@@ -142,6 +142,22 @@ function drawVideoContent(context: Context, palette: StagePalette): void {
   ]);
 }
 
+/** 압축 파일의 지퍼를 그리는 함수. */
+function drawArchiveContent(context: Context, palette: StagePalette): void {
+  for (let row = 0; row < 5; row++)
+    fillRoundRect(
+      context,
+      row % 2 ? 22.4 : 17.6,
+      8 + row * 4.4,
+      4,
+      2.6,
+      0.6,
+      palette.print,
+    );
+  fillRoundRect(context, 16.5, 31, 11, 15, 3, palette.print);
+  fillRoundRect(context, 20, 38.5, 4, 4.5, 1.4, palette.paper);
+}
+
 const FILE_CONTENT_DRAWERS: Record<
   StageFileKind,
   (context: Context, palette: StagePalette) => void
@@ -149,6 +165,7 @@ const FILE_CONTENT_DRAWERS: Record<
   document: drawDocumentContent,
   image: drawImageContent,
   video: drawVideoContent,
+  archive: drawArchiveContent,
 };
 
 /**

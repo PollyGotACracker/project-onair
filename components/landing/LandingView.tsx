@@ -18,17 +18,15 @@ export function LandingView() {
     <StagePanel
       heading={STAGE_HEADLINE.join(" ")}
       description={
-        <span className="font-normal">
-          서버 저장 없이 화면을 보고 <br className="lg:hidden" />
-          대화하며 파일을 전달하세요.
+        <span className="text-stage-label font-normal opacity-75">
+          가입 없이 화면과 파일을 공유하고 대화할 수 있습니다.
         </span>
       }
     >
       <CreateChannelButton />
-      <p className="my-[clamp(6px,1svh,10px)] text-stage-label font-medium">
-        또는
-      </p>
-      <JoinChannelForm />
+      <div className="mt-[clamp(22px,3.2svh,30px)]">
+        <JoinChannelForm />
+      </div>
     </StagePanel>
   );
 }

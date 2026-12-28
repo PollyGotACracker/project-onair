@@ -17,7 +17,11 @@ export function CreateChannelButton() {
   }
 
   return (
-    <StageButton onClick={handleCreateChannel} isLoading={isCreating}>
+    <StageButton
+      onClick={handleCreateChannel}
+      isLoading={isCreating}
+      className="text-[1.375rem] max-lg:text-[1.1875rem]"
+    >
       채널 만들기
     </StageButton>
   );

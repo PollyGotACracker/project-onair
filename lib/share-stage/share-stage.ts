@@ -1,4 +1,5 @@
 import {
+  STAGE_CHAT_SECONDS,
   STAGE_FILES,
   STAGE_GUEST_NAME,
   STAGE_HOST_NAME,
@@ -9,6 +10,7 @@ import {
   getScreenRect,
   getWallTextureSize,
   projectToScreen,
+  projectToWall,
   type Point,
   type Rect,
   type StageGeometry,
@@ -19,11 +21,17 @@ import {
   createRoomRenderer,
   type RoomRenderer,
 } from "@/lib/share-stage/room-renderer";
+import {
+  getChartBar,
+  getSharedScreenState,
+} from "@/lib/share-stage/shared-screen";
 import { getStepDirection, type StageView } from "@/lib/share-stage/view";
 import {
   createWallPainter,
   getFileProgress,
+  getMessageTransition,
   getSentMessages,
+  getTypedMessage,
   type HeadlineLayout,
 } from "@/lib/share-stage/wall-painter";
 
@@ -31,7 +39,7 @@ const TRANSITION_SECONDS = 0.62;
 const CARET_BLINK_SECONDS = 1.06;
 const CAMERA_SWAY = 0.22;
 /** 움직임 줄이기 설정에서 표시하는 메인 화면의 시각(초). */
-const STILL_LOOP_TIME = 21;
+const STILL_LOOP_TIME = 5;
 
 /** 무대를 그리고 배치하는 데 사용하는 DOM 요소 타입. */
 export interface ShareStageElements {
@@ -41,6 +49,10 @@ export interface ShareStageElements {
   floorMarker: HTMLElement;
   hostCursor: HTMLElement;
   guestCursor: HTMLElement;
+  /** 벽의 왼쪽 위에 붙은 서비스명. */
+  logo: HTMLElement;
+  /** 벽의 오른쪽 위에 붙은 조명 스위치. */
+  lightSwitch: HTMLElement;
 }
 
 /** 실행 중인 무대를 제어하는 객체 타입. */
@@ -71,7 +83,13 @@ function getCursorPoint(time: number, stops: CursorStop[]): Point {
   ];
 }
 
-/** 메인 화면에서 호스트 커서의 좌표를 계산하는 함수. 문구를 선택한 뒤 옆으로 이동한다. */
+/** 그래프에서 커서가 가리키는 막대 윗부분의 좌표를 계산하는 함수. */
+function getBarPoint(screen: Rect, index: number): Point {
+  const { x, y, width } = getChartBar(screen, index);
+  return [x + width * 0.1, y + width * 0.35];
+}
+
+/** 메인 화면에서 호스트 커서의 좌표를 계산하는 함수. 문구를 선택한 뒤 그래프를 가리킨다. */
 function getHostCursorPoint(
   loopTime: number,
   screen: Rect,
@@ -108,6 +126,10 @@ function getHostCursorPoint(
   return getCursorPoint(loopTime, [
     [3, ...end],
     [4.1, ...rest],
+    [9.4, ...rest],
+    [10.6, ...getBarPoint(screen, 4)],
+    [15, ...getBarPoint(screen, 4)],
+    [16.4, ...rest],
   ]);
 }
 
@@ -125,12 +147,7 @@ function getGuestCursorPoint(
     : [screen.x + screen.width * 0.86, screen.y + screen.height * 0.2];
   if (isStill) return first;
 
-  const second: Point = isTight
-    ? first
-    : [
-        headline.centerX + headline.width * 0.4,
-        headline.baselines[0] - headline.fontSize * 1.05,
-      ];
+  const second = getBarPoint(screen, 1);
   const third: Point = isTight
     ? [screen.x + 6 * unit, screen.y + screen.height * 0.46]
     : [
@@ -141,12 +158,12 @@ function getGuestCursorPoint(
         ),
       ];
   return getCursorPoint(loopTime, [
-    [7, ...first],
-    [8.6, ...second],
-    [13, ...second],
-    [15, ...third],
-    [20.5, ...third],
-    [22.6, ...first],
+    [8, ...first],
+    [9.6, ...second],
+    [14.2, ...second],
+    [15.8, ...third],
+    [21.5, ...third],
+    [23.6, ...first],
   ]);
 }
 
@@ -178,16 +195,19 @@ function isDarkTheme(): boolean {
  */
 export function createShareStage(elements: ShareStageElements): ShareStage {
   const { container, canvas, floorMarker, hostCursor, guestCursor } = elements;
-  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
+  const { logo, lightSwitch } = elements;
+  const gl = canvas.getContext("webgl2", { antialias: true, alpha: false });
   const wall = document.createElement("canvas");
-  const wallContext = wall.getContext("2d", { alpha: false });
+  const wallContext = wall.getContext("2d");
   if (!gl || !wallContext || !("roundRect" in wallContext)) {
     container.toggleAttribute("data-fallback", true);
     return { setView() {}, dispose() {} };
   }
 
-  const isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const painter = createWallPainter(wallContext, readStagePalette());
+  const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
+  let isStill = motionQuery.matches;
+  const palette = readStagePalette();
+  const painter = createWallPainter(wallContext, palette);
   const startedAt = performance.now();
   let renderer: RoomRenderer | null = null;
   let geometry: StageGeometry | null = null;
@@ -301,8 +321,8 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
 
     const { isHost } = currentView;
     const centerX = screen.x + screen.width * (0.5 + slide);
-    const centerY = screen.y + screen.height * (isHost ? 0.525 : 0.465);
-    const radius = screen.height * (isHost ? 0.195 : 0.225);
+    const centerY = screen.y + screen.height * 0.54;
+    const radius = screen.height * (isHost ? 0.185 : 0.2);
     const project = (y: number) =>
       projectToScreen(currentGeometry, [centerX, y], cameraX);
     const [x, y] = project(centerY);
@@ -312,13 +332,38 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
     container.style.setProperty("--avatar-y", `${(y - size / 2).toFixed(2)}px`);
   }
 
+  /** 서비스명과 스위치를 벽의 곡면과 원근에 맞춰 배치하는 함수. */
+  function placeHeader(cameraX: number, currentGeometry: StageGeometry) {
+    const { unit } = currentGeometry;
+    for (const element of [logo, lightSwitch]) {
+      const x = element.offsetLeft + element.offsetWidth / 2;
+      const y = element.offsetTop + element.offsetHeight / 2;
+      const [wallX, wallY] = projectToWall(currentGeometry, [x, y]);
+      const project = (offset: number) =>
+        projectToScreen(
+          currentGeometry,
+          [wallX + offset * unit, wallY],
+          cameraX,
+        );
+      const [centerX, centerY] = project(0);
+      const [leftX, leftY] = project(-50);
+      const [rightX, rightY] = project(50);
+      const slope = (rightY - leftY) / (rightX - leftX);
+      element.style.transform = `translate(${(centerX - x).toFixed(2)}px, ${(centerY - y).toFixed(2)}px) matrix(1, ${slope.toFixed(4)}, 0, 1, 0, 0)`;
+    }
+  }
+
   function render() {
     animationFrame = requestAnimationFrame(render);
     if (!renderer || !geometry || !view) return;
+    isStill = motionQuery.matches;
 
     const time = getTime();
     const loopTime = isStill ? STILL_LOOP_TIME : time % STAGE_LOOP_SECONDS;
-    const cameraX = isStill ? 0 : CAMERA_SWAY * Math.sin(time * 0.19);
+    const chatTime = isStill ? STILL_LOOP_TIME : time % STAGE_CHAT_SECONDS;
+    // 좁은 화면에서는 바닥이 한쪽으로 기울어 보이므로 카메라를 가운데에 고정한다.
+    const cameraX =
+      isStill || geometry.isCompact ? 0 : CAMERA_SWAY * Math.sin(time * 0.19);
     const transition = getTransition(time);
     const isMain = view.step === "main";
     const windowRatio = mix(
@@ -331,18 +376,29 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
     const isCaretVisible =
       !isMain && time % CARET_BLINK_SECONDS < CARET_BLINK_SECONDS / 2;
     ownRatio += ((isMain ? 0 : 1) - ownRatio) * (isStill ? 1 : 0.09);
-    darkness = clamp(darkness + ((isDarkTheme() ? 1 : 0) - darkness) * 0.12);
+    darkness = clamp(
+      darkness +
+        ((isDarkTheme() ? 1 : 0) - darkness) * (isStill ? 1 : 0.12),
+    );
 
     placeCursors(view, screen, loopTime, cameraX, geometry);
     placeAvatar(view, screen, transition, cameraX, geometry);
+    placeHeader(cameraX, geometry);
 
     // 벽면의 내용이 바뀐 프레임에만 텍스처를 다시 전송한다.
     const state = [
       viewVersion,
       transition.toFixed(3),
       selection.toFixed(3),
+      ...(isMain
+        ? Object.values(getSharedScreenState(loopTime)).map((value) =>
+            value.toFixed(4),
+          )
+        : []),
       isCaretVisible,
-      isMain && getSentMessages(loopTime).length,
+      isMain && getSentMessages(chatTime).length,
+      isMain && getMessageTransition(chatTime).toFixed(3),
+      isMain && getTypedMessage(chatTime),
       ...(isMain
         ? STAGE_FILES.map((file) => getFileProgress(file, loopTime).toFixed(3))
         : []),
@@ -356,18 +412,19 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
         previousView,
         transition,
         loopTime,
+        chatTime,
         selection,
         isCaretVisible,
       });
       renderer.uploadWall(wall);
     }
-    renderer.draw(geometry, cameraX, darkness);
+    renderer.draw(geometry, screen, cameraX, darkness);
   }
 
   function startRenderer() {
     if (!gl) return;
     try {
-      renderer = createRoomRenderer(gl);
+      renderer = createRoomRenderer(gl, palette.wall);
       container.toggleAttribute("data-fallback", false);
       resize();
     } catch (error) {
@@ -380,6 +437,9 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
     event.preventDefault();
     renderer = null;
     container.toggleAttribute("data-fallback", true);
+    // 대체 화면의 아바타 배치를 사용하도록 무대에서 지정한 값을 지운다.
+    for (const name of ["visibility", "size", "x", "y"])
+      container.style.removeProperty(`--avatar-${name}`);
   }
 
   function handleFontsLoaded() {

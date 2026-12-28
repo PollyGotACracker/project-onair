@@ -14,6 +14,7 @@ export interface StagePalette {
   paperFold: string;
   paperTint: string;
   paperLine: string;
+  blueprint: string;
   print: string;
   placeholder: string;
   titleBar: string;
@@ -40,6 +41,7 @@ export function readStagePalette(): StagePalette {
     paperFold: read("paper-fold"),
     paperTint: read("paper-tint"),
     paperLine: read("paper-line"),
+    blueprint: read("blueprint"),
     print: read("print"),
     placeholder: read("placeholder"),
     titleBar: read("title-bar"),

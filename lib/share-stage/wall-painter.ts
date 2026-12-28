@@ -1,5 +1,7 @@
 import {
+  STAGE_CHAT_PLACEHOLDER,
   STAGE_FILES,
+  STAGE_FILES_TITLE,
   STAGE_HEADLINE,
   STAGE_HOST_NAME,
   STAGE_MESSAGES,
@@ -9,6 +11,8 @@ import {
 } from "@/lib/share-stage/content";
 import {
   WALL_HEIGHT,
+  getSidePanels,
+  SIDE_GAP,
   type Rect,
   type StageGeometry,
 } from "@/lib/share-stage/geometry";
@@ -18,13 +22,25 @@ import {
   drawPersonIcon,
   fillRoundRect,
 } from "@/lib/share-stage/icons";
-import { clamp } from "@/lib/share-stage/math";
+import { clamp, ease, mix } from "@/lib/share-stage/math";
 import type { StagePalette } from "@/lib/share-stage/palette";
+import {
+  drawBlueprint,
+  drawChart,
+  drawTrend,
+  getHeadlinePlacement,
+  getSharedScreen,
+  getSharedScreenState,
+} from "@/lib/share-stage/shared-screen";
 import { getStepDirection, type StageView } from "@/lib/share-stage/view";
 
 /** 예시 파일의 전송 상태를 처음으로 되돌리는 시각(초). */
 const FILE_RESET_AT = 22.5;
-const MAX_VISIBLE_MESSAGES = 3;
+/** 새 메시지가 올라오는 시간(초). */
+const MESSAGE_SECONDS = 0.5;
+/** 메시지를 입력하는 시간과 입력을 마치고 전송하기까지의 시간(초). */
+const TYPING_SECONDS = 2;
+const TYPING_PAUSE = 0.6;
 
 /** 벽면에 그릴 한 순간의 상태 타입. */
 export interface WallFrame {
@@ -36,6 +52,8 @@ export interface WallFrame {
   transition: number;
   /** 메인 화면의 반복 주기 안에서의 시각(초). */
   loopTime: number;
+  /** 예시 채팅이 반복되는 주기 안의 시각(초). */
+  chatTime: number;
   /** 메인 문구가 선택된 비율. */
   selection: number;
   isCaretVisible: boolean;
@@ -69,9 +87,29 @@ export function getFileProgress(file: StageFile, loopTime: number): number {
   return clamp((loopTime - file.startsAt) / file.duration);
 }
 
+/** 채널 페이지의 파일 목록과 같은 전송 상태 문구를 반환하는 함수. */
+function getFileStatus(progress: number): string {
+  if (progress === 1) return "다운로드 가능";
+  return progress > 0 ? "다운로드 중" : "다운로드 대기";
+}
+
 /** 현재 시각까지 전송된 예시 채팅 목록을 반환하는 함수. */
-export function getSentMessages(loopTime: number): StageMessage[] {
-  return STAGE_MESSAGES.filter((message) => message.sentAt <= loopTime);
+export function getSentMessages(chatTime: number): StageMessage[] {
+  return STAGE_MESSAGES.filter((message) => message.sentAt <= chatTime);
+}
+
+/** 가장 최근 메시지가 올라오는 동작의 0~1 진행률을 반환하는 함수. */
+export function getMessageTransition(chatTime: number): number {
+  const latest = getSentMessages(chatTime).at(-1);
+  return latest ? clamp((chatTime - latest.sentAt) / MESSAGE_SECONDS) : 1;
+}
+
+/** 본인의 다음 메시지 중 입력칸에 입력된 부분을 반환하는 함수. */
+export function getTypedMessage(chatTime: number): string {
+  const next = STAGE_MESSAGES[getSentMessages(chatTime).length];
+  if (!next || next.sender) return "";
+  const progress = 1 - (next.sentAt - chatTime - TYPING_PAUSE) / TYPING_SECONDS;
+  return next.body.slice(0, Math.ceil(clamp(progress) * next.body.length));
 }
 
 /** 긴 문장을 두 줄로 나누는 함수. 가운데에 가까운 공백이 없으면 글자 수로 나눈다. */
@@ -152,12 +190,13 @@ export function createWallPainter(
 
   function measureHeadline(screen: Rect): HeadlineLayout {
     const lineCount = STAGE_HEADLINE.length;
+    const placement = getHeadlinePlacement(screen);
     setFont(100, 650);
     const maxWidth = Math.max(
       ...STAGE_HEADLINE.map((line) => context.measureText(line).width),
     );
     const fontSize = Math.min(
-      screen.width * 0.0865,
+      screen.width * placement.size,
       (screen.width * 82) / maxWidth,
       (screen.height * 0.5) / lineCount,
     );
@@ -165,7 +204,7 @@ export function createWallPainter(
     const baselines = STAGE_HEADLINE.map(
       (_, index) =>
         screen.y +
-        screen.height * 0.5 +
+        screen.height * placement.center +
         fontSize * (0.36 + (index - (lineCount - 1) / 2) * 1.28),
     );
     const selectedLine = Math.max(
@@ -240,7 +279,8 @@ export function createWallPainter(
       : isCompact
         ? 46
         : 74;
-    const headingPosition = isTitleStep ? 0.32 : view.isHost ? 0.125 : 0.15;
+    const headingPosition = isTitleStep ? 0.3 : 0.125;
+    const descriptionSize = (isCompact ? 23 : 25) * scale;
 
     const heading = fitText(
       view.heading,
@@ -251,11 +291,19 @@ export function createWallPainter(
     );
     const minHeadingY =
       screen.y + heading.size * (1.4 + (heading.rows.length - 1) * 0.61);
-    drawFittedText(
+    const lastHeadingY = drawFittedText(
       heading,
       centerX,
       Math.max(screen.y + screen.height * headingPosition, minHeadingY),
       600,
+      palette.print,
+    );
+
+    drawFittedText(
+      fitText(view.description, descriptionSize, maxWidth, 500, 0),
+      centerX,
+      lastHeadingY + descriptionSize * 1.75,
+      500,
       palette.print,
     );
 
@@ -287,9 +335,37 @@ export function createWallPainter(
     );
   }
 
+  /** 호스트가 공유 중인 화면을 그리고, 화면이 바뀌면 다음 화면을 옆에서 밀어 넣는 함수. */
+  function drawSharedScreen({
+    geometry,
+    screen,
+    loopTime,
+    selection,
+  }: WallFrame) {
+    const state = getSharedScreenState(loopTime);
+    const { index, previousIndex, transition, reveal } = state;
+    const draw = (screenIndex: number, progress: number) => {
+      const { kind } = getSharedScreen(screenIndex);
+      drawBlueprint(context, palette, screen, kind, geometry.unit);
+      if (kind === "headline") drawHeadline(screen, selection);
+      else if (kind === "chart") drawChart(context, palette, screen, progress);
+      else drawTrend(context, palette, screen, progress);
+    };
+    context.save();
+    if (transition < 1) {
+      context.save();
+      context.translate(-screen.width * transition, 0);
+      draw(previousIndex, 1);
+      context.restore();
+      context.translate(screen.width * (1 - transition), 0);
+    }
+    draw(index, reveal);
+    context.restore();
+  }
+
   function drawScreenContent(frame: WallFrame, view: StageView) {
     context.textAlign = "center";
-    if (view.step === "main") drawHeadline(frame.screen, frame.selection);
+    if (view.step === "main") drawSharedScreen(frame);
     else drawInputStep(frame, view);
   }
 
@@ -313,41 +389,114 @@ export function createWallPainter(
     );
   }
 
+  /** 파일 목록의 다운로드 버튼을 그리는 함수. 전송이 끝나지 않은 파일은 흐리게 표시한다. */
+  function drawDownloadButton(
+    x: number,
+    y: number,
+    size: number,
+    isReady: boolean,
+  ) {
+    fillRoundRect(context, x, y, size, size, size * 0.25, palette.bubble);
+    context.save();
+    context.translate(x + size / 2, y + size / 2);
+    context.scale(size / 28, size / 28);
+    context.globalAlpha = isReady ? 1 : 0.35;
+    context.strokeStyle = palette.onWall;
+    context.lineWidth = 1.6;
+    context.lineCap = "round";
+    context.lineJoin = "round";
+    context.beginPath();
+    context.moveTo(0, -6);
+    context.lineTo(0, 2.5);
+    context.moveTo(-3.5, -1);
+    context.lineTo(0, 2.5);
+    context.lineTo(3.5, -1);
+    context.moveTo(-6, 3);
+    context.lineTo(-6, 6);
+    context.lineTo(6, 6);
+    context.lineTo(6, 3);
+    context.stroke();
+    context.restore();
+  }
+
   function drawFiles({ geometry, screen, loopTime }: WallFrame) {
-    const { isCompact, unit, titleBarHeight } = geometry;
+    const { isCompact, unit } = geometry;
+    const [panel] = getSidePanels(geometry, screen);
     if (isCompact) {
-      const y = screen.y + screen.height + 20 * unit;
+      const iconWidth = 20 * unit;
+      const iconGap =
+        (panel.width - iconWidth * STAGE_FILES.length) /
+        (STAGE_FILES.length + 1);
+      const y = panel.y + (panel.height - 36.5 * unit) / 2;
       STAGE_FILES.forEach((file, index) => {
-        const x = screen.x + (4 + index * 46) * unit;
-        const width = 28 * unit;
+        const x = panel.x + iconGap + index * (iconWidth + iconGap);
         const progress = getFileProgress(file, loopTime);
-        drawFileIcon(context, palette, file.kind, x, y + 8 * unit, width);
-        drawProgress(x, y + 51 * unit, width, 4 * unit, progress);
-        context.textAlign = "center";
-        setFont(13 * unit, 600, -0.02);
-        fillText(file.name, x + width / 2, y + 71 * unit, palette.onWall);
+        drawFileIcon(context, palette, file.kind, x, y, iconWidth);
+        drawProgress(x, y + 33 * unit, iconWidth, 3.5 * unit, progress);
       });
       return;
     }
 
-    const width = 204 * unit;
-    const x = screen.x - 34 * unit - width;
-    const centerY = screen.y + (screen.height - titleBarHeight) / 2;
-    const top = Math.max(centerY - 80 * unit, 84 * unit);
-    const textX = x + 44 * unit;
+    const inset = 20 * unit;
+    const x = panel.x + inset;
+    const width = panel.width - inset * 2;
+    const nameX = x + 38 * unit;
+    const buttonSize = 28 * unit;
+    const buttonX = x + width - buttonSize;
+    const headerHeight = Math.min(52 * unit, panel.height * 0.17);
+    const height =
+      (panel.height - headerHeight - 6 * unit) / STAGE_FILES.length;
+    // 높이가 낮은 창에서는 전송 상태를 생략한다.
+    const hasStatus = height > 60 * unit;
+    context.textAlign = "left";
+    setFont(17 * unit, 600, -0.02);
+    fillText(
+      STAGE_FILES_TITLE,
+      x,
+      panel.y + headerHeight / 2 + 7 * unit,
+      palette.onWall,
+    );
     STAGE_FILES.forEach((file, index) => {
-      const y = top + index * 58 * unit;
+      const y = panel.y + headerHeight + index * height;
+      const centerY = y + height / 2;
       const progress = getFileProgress(file, loopTime);
-      drawFileIcon(context, palette, file.kind, x, y, 30 * unit);
-      context.textAlign = "left";
-      setFont(18 * unit, 600, -0.025);
-      fillText(file.name, textX, y + 17 * unit, palette.onWall);
+      if (index > 0) {
+        context.fillStyle = palette.bubble;
+        context.fillRect(x, y - unit / 2, width, unit);
+      }
+      drawFileIcon(
+        context,
+        palette,
+        file.kind,
+        x,
+        centerY - 17 * unit,
+        25 * unit,
+      );
+      setFont(15 * unit, 500, -0.01);
+      fillText(file.name, nameX, centerY - (hasStatus ? 6 : 1) * unit, palette.onWall);
+      setFont(12.5 * unit, 500, -0.02);
+      if (hasStatus) {
+        context.globalAlpha = 0.55;
+        fillText(
+          getFileStatus(progress),
+          nameX,
+          centerY + 12 * unit,
+          palette.onWallMuted,
+        );
+        context.globalAlpha = 1;
+      }
       drawProgress(
-        textX,
-        y + 30 * unit,
-        width - 44 * unit,
-        4 * unit,
+        nameX,
+        centerY + (hasStatus ? 21 : 10) * unit,
+        buttonX - 12 * unit - nameX,
+        3 * unit,
         progress,
+      );
+      drawDownloadButton(
+        buttonX,
+        centerY - buttonSize / 2,
+        buttonSize,
+        progress === 1,
       );
     });
   }
@@ -359,10 +508,12 @@ export function createWallPainter(
     width: number,
     { isCompact, unit }: StageGeometry,
   ) {
-    const fontSize = (isCompact ? 15 : 18) * unit;
+    const fontSize = (isCompact ? 12 : 15) * unit;
+    // 이름, 아이콘과 말풍선 위치의 배율
+    const scale = (isCompact ? 0.8 : 1) * unit;
     const height = fontSize * 2.25;
     const padding = (isCompact ? 11 : 13) * unit;
-    const radius = 9 * unit;
+    const radius = 9 * scale;
     context.textAlign = "left";
     setFont(fontSize, 500, -0.025);
     const bodyWidth = context.measureText(body).width + padding * 2;
@@ -376,67 +527,177 @@ export function createWallPainter(
         bodyWidth,
         height,
         radius,
-        palette.accent,
+        palette.accentBright,
       );
-      fillText(body, left + padding, y + height * 0.64, "#fff");
+      fillText(body, left + padding, y + height * 0.64, palette.print);
       return;
     }
 
-    const left = x + 40 * unit;
-    const top = y + 19 * unit;
-    drawPersonIcon(context, palette, x, y + 21 * unit, 32 * unit);
+    const left = x + 40 * scale;
+    const top = y + 19 * scale;
+    drawPersonIcon(context, palette, x, y + 21 * scale, 32 * scale);
     if (sender === STAGE_HOST_NAME)
-      drawCrownIcon(context, palette, x + 7.5 * unit, y + 9 * unit, 17 * unit);
+      drawCrownIcon(
+        context,
+        palette,
+        x + 7.5 * scale,
+        y + 9 * scale,
+        17 * scale,
+      );
     fillRoundRect(context, left, top, bodyWidth, height, radius, palette.bubble);
-    fillText(body, left + padding, top + height * 0.64, palette.onWall);
-    setFont(14 * unit, 600, 0);
-    fillText(sender, left + unit, y + 11 * unit, palette.onWallMuted);
+    fillText(body, left + padding, top + height * 0.64, palette.onWallMuted);
+    setFont(14 * scale, 600, 0);
+    fillText(sender, left + unit, y + 11 * scale, palette.onWallMuted);
   }
 
-  function drawMessages({ geometry, screen, loopTime }: WallFrame) {
-    const { isCompact, unit, titleBarHeight } = geometry;
-    const centerY = screen.y + (screen.height - titleBarHeight) / 2;
-    const halfWidth = (screen.width - 20 * unit) / 2;
-    const area: Rect = isCompact
-      ? {
-          x: screen.x + halfWidth + 10 * unit,
-          y: screen.y + screen.height + 16 * unit,
-          width: halfWidth + 8 * unit,
-          height: 80 * unit,
-        }
-      : {
-          x: screen.x + screen.width + 34 * unit,
-          y: Math.max(centerY - 104 * unit, 72 * unit),
-          width: 204 * unit,
-          height: 212 * unit,
-        };
+  /** 채널 페이지와 같은 채팅 입력칸과 전송 버튼을 그리는 함수. */
+  function drawComposer(
+    { x, y, width, height }: Rect,
+    unit: number,
+    text: string,
+  ) {
+    const inputWidth = width - height - 6 * unit;
+    fillRoundRect(context, x, y, inputWidth, height, 8 * unit, palette.bubble);
+    context.textAlign = "left";
+    setFont(15 * unit, 500, -0.03);
+    fillText(
+      text || STAGE_CHAT_PLACEHOLDER,
+      x + 11 * unit,
+      y + height * 0.63,
+      text ? palette.onWall : palette.onWallMuted,
+    );
+
+    const buttonX = x + width - height;
+    const color = text ? palette.accent : palette.track;
+    fillRoundRect(context, buttonX, y, height, height, 8 * unit, color);
+    context.save();
+    context.translate(buttonX + height / 2, y + height / 2);
+    context.scale(unit, unit);
+    context.strokeStyle = palette.onWall;
+    context.lineWidth = 1.7;
+    context.lineJoin = "round";
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(-7, -6.5);
+    context.lineTo(8, 0);
+    context.lineTo(-7, 6.5);
+    context.lineTo(-4.5, 0);
+    context.closePath();
+    context.moveTo(-4.5, 0);
+    context.lineTo(8, 0);
+    context.stroke();
+    context.restore();
+  }
+
+  function drawMessages({ geometry, screen, chatTime }: WallFrame) {
+    const { isCompact, unit } = geometry;
+    const [, panel] = getSidePanels(geometry, screen);
+    const padding = (isCompact ? 11 : 17) * unit;
+    const top = isCompact
+      ? panel.y + 6 * unit
+      : panel.y + SIDE_GAP * unit;
+    const area: Rect = {
+      x: panel.x + padding,
+      y: top,
+      width: panel.width - padding * 2,
+      height: panel.y + panel.height - SIDE_GAP * unit - top,
+    };
+    const composerHeight = 40 * unit;
+    const listHeight = isCompact
+      ? 48 * unit
+      : area.height - composerHeight - SIDE_GAP * unit;
     const getHeight = (message: StageMessage) =>
-      (message.sender ? 77 : 54) * unit;
-    const getTotalHeight = (messages: StageMessage[]) =>
-      messages.reduce((total, message) => total + getHeight(message), 0);
+      (message.sender ? 77 : 54) * (isCompact ? 0.8 : 1) * unit;
+    const count = STAGE_MESSAGES.length;
 
-    let messages = getSentMessages(loopTime).slice(-MAX_VISIBLE_MESSAGES);
-    while (messages.length > 1 && getTotalHeight(messages) > area.height)
-      messages = messages.slice(1);
+    /** 마지막 메시지의 순번을 기준으로 화면을 채우는 메시지별 y 좌표를 계산하는 함수. */
+    const getLayout = (lastIndex: number) => {
+      const indexes: number[] = [];
+      let total = 0;
+      for (let step = 0; step < count; step++) {
+        const index = (lastIndex - step + count) % count;
+        const height = getHeight(STAGE_MESSAGES[index]);
+        if (total + height > listHeight + 14 * unit) break;
+        indexes.unshift(index);
+        total += height;
+      }
+      const gap =
+        (listHeight + 14 * unit - total) / Math.max(indexes.length - 0.5, 1);
+      let y = area.y;
+      return new Map(
+        indexes.map((index) => {
+          const top = y;
+          y += getHeight(STAGE_MESSAGES[index]) + gap;
+          return [index, top];
+        }),
+      );
+    };
 
-    let y = area.y;
-    for (const message of messages) {
-      const offset = isCompact && !message.sender ? 19 * unit : 0;
-      drawMessage(message, area.x, y + offset, area.width, geometry);
-      y += getHeight(message);
+    // 새 메시지가 오면 이전 배치에서 다음 배치로 함께 올라간다.
+    const lastIndex = getSentMessages(chatTime).length - 1;
+    const previous = getLayout((lastIndex - 1 + count) % count);
+    const current = getLayout(lastIndex);
+    const transition = getMessageTransition(chatTime);
+    const progress = ease(transition / 0.8);
+    context.save();
+    context.beginPath();
+    context.rect(
+      panel.x,
+      area.y - 4 * unit,
+      panel.width,
+      listHeight + 8 * unit,
+    );
+    context.clip();
+    for (const index of new Set([...previous.keys(), ...current.keys()])) {
+      const message = STAGE_MESSAGES[index];
+      const from = previous.get(index) ?? (current.get(index) ?? 0) + 14 * unit;
+      const to = current.get(index) ?? area.y - getHeight(message);
+      if (progress === 1 && !current.has(index)) continue;
+      // 모바일에서는 이름이 없는 본인 메시지를 화면의 세로 가운데에 맞춘다.
+      const offset = isCompact && !message.sender ? 8 * unit : 0;
+      const y = mix(from, to, progress) + offset;
+      context.save();
+      // 새 메시지는 목록이 올라간 자리에 서서히 나타난다.
+      if (index === lastIndex)
+        context.globalAlpha = ease((transition - 0.35) / 0.65);
+      drawMessage(message, area.x, y, area.width, geometry);
+      context.restore();
     }
+    context.restore();
+    if (isCompact) return;
+
+    drawComposer(
+      {
+        x: area.x - 6 * unit,
+        y: area.y + area.height - composerHeight,
+        width: area.width + 6 * unit,
+        height: composerHeight,
+      },
+      unit,
+      getTypedMessage(chatTime),
+    );
   }
 
-  /** 최소화, 최대화, 닫기 버튼이 있는 창 표시줄을 그리는 함수. */
-  function drawTitleBar({ x, y, width }: Rect, height: number, unit: number) {
+  /** 창 이름과 최소화, 최대화, 닫기 버튼이 있는 창 표시줄을 그리는 함수. */
+  function drawTitleBar(
+    { x, y, width }: Rect,
+    height: number,
+    unit: number,
+    name: string,
+  ) {
     const half = 5 * unit;
     const centerY = y - height / 2;
     const getButtonX = (index: number) => x + width - (20 + index * 32) * unit;
     const [closeX, maximizeX, minimizeX] = [0, 1, 2].map(getButtonX);
     context.fillStyle = palette.titleBar;
     context.fillRect(x, y - height, width, height);
+    context.fillStyle = palette.paperLine;
+    context.fillRect(x, y - unit, width, unit);
+    context.textAlign = "left";
+    setFont(13 * unit, 500, 0);
+    fillText(name, x + 14 * unit, centerY + 4.5 * unit, palette.print);
     context.strokeStyle = palette.print;
-    context.lineWidth = 1.3 * unit;
+    context.lineWidth = 1.1 * unit;
     context.beginPath();
     context.moveTo(closeX - half, centerY - half);
     context.lineTo(closeX + half, centerY + half);
@@ -454,15 +715,15 @@ export function createWallPainter(
     const titleBarHeight = screen.y - geometry.marginTop;
     context.save();
     context.beginPath();
-    context.roundRect(
+    context.rect(
       screen.x,
       screen.y - titleBarHeight,
       screen.width,
       screen.height + titleBarHeight,
-      8 * unit,
     );
     context.clip();
-    drawTitleBar(screen, titleBarHeight, unit);
+    const { index } = getSharedScreenState(frame.loopTime);
+    drawTitleBar(screen, titleBarHeight, unit, getSharedScreen(index).name);
 
     context.beginPath();
     context.rect(screen.x, screen.y, screen.width, screen.height);
@@ -495,9 +756,11 @@ export function createWallPainter(
         0,
         0,
       );
-      context.fillStyle = palette.wall;
-      context.fillRect(0, 0, wallWidth, WALL_HEIGHT);
-      if (frame.view.step === "main") {
+      context.clearRect(0, 0, wallWidth, WALL_HEIGHT);
+      const isLeavingMain =
+        frame.previousView?.step === "main" && frame.transition < 1;
+      // 목록과 채팅 화면이 접히는 동안에도 내용을 유지한다.
+      if (frame.view.step === "main" || isLeavingMain) {
         drawFiles(frame);
         drawMessages(frame);
       }

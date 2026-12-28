@@ -20,7 +20,7 @@ export function StageButton({
     <Button
       disabled={isLoading}
       className={cn(
-        "h-[clamp(50px,6.2svh,58px)] w-full gap-2 rounded-[10px] border-0 bg-stage-ink text-[length:var(--text-stage-control)] font-semibold text-stage-on-ink outline-offset-3 outline-stage-ink hover:bg-stage-ink focus-visible:ring-0 focus-visible:outline-2 disabled:opacity-70",
+        "h-(--stage-control-height) w-full gap-2 rounded-[10px] border-0 bg-stage-ink text-[length:var(--text-stage-control)] font-semibold text-stage-on-ink outline-offset-3 outline-stage-ink hover:bg-stage-ink focus-visible:ring-0 focus-visible:outline-2 disabled:opacity-70",
         className,
       )}
       {...props}

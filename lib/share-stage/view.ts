@@ -10,6 +10,8 @@ export interface StageView {
   isHost: boolean;
   /** 생성과 입장 단계의 스크린 제목. */
   heading: string;
+  /** 생성과 입장 단계의 스크린 제목 아래에 표시하는 안내 문구. */
+  description: string;
   title: string;
   nickname: string;
   avatarIndex: number;

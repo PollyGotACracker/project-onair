@@ -18,7 +18,7 @@ import {
 import { getChannelPath } from "@/utils/channel";
 
 const LINK_CLASS_NAME =
-  "cursor-pointer p-2 text-stage-link font-medium underline-offset-4 outline-stage-ink hover:underline focus-visible:outline-2";
+  "p-2 text-stage-link font-medium underline-offset-4 outline-stage-ink hover:underline focus-visible:outline-2";
 
 interface ChannelJoinViewProps {
   channelId: string;
@@ -71,21 +71,25 @@ export function ChannelJoinView({ channelId, isHost }: ChannelJoinViewProps) {
   }, [step]);
 
   const isTitleStep = isHost && step === "title";
-  const channelName = isHost ? title.trim() : hostTitle || channelId;
+  const channelName = isHost ? title.trim() : hostTitle;
   const heading = isHost
     ? `${(!isTitleStep && channelName) || "새로운"} 채널 생성`
-    : `${channelName} 채널 입장`;
+    : `${channelName} 채널 입장`.trim();
+  const description = isTitleStep
+    ? "채널 이름을 설정하세요."
+    : "사용할 닉네임과 아바타를 설정하세요.";
   const stageView = useMemo(
     () => ({
       step,
       isHost,
       heading,
+      description,
       title,
       nickname,
       avatarIndex,
       onAvatarIndexChange: setAvatarIndex,
     }),
-    [step, isHost, heading, title, nickname, avatarIndex],
+    [step, isHost, heading, description, title, nickname, avatarIndex],
   );
   useStageView(stageView);
 
@@ -117,7 +121,11 @@ export function ChannelJoinView({ channelId, isHost }: ChannelJoinViewProps) {
 
   if (isTitleStep) {
     return (
-      <StagePanel heading={heading} description="채널 이름을 설정하세요.">
+      <StagePanel
+        heading={heading}
+        description={description}
+        isDescriptionOnScreen
+      >
         <form onSubmit={handleTitleSubmit} noValidate>
           <StageField
             key="title"
@@ -144,7 +152,8 @@ export function ChannelJoinView({ channelId, isHost }: ChannelJoinViewProps) {
   return (
     <StagePanel
       heading={heading}
-      description="사용할 닉네임과 아바타를 설정하세요."
+      description={description}
+      isDescriptionOnScreen
     >
       <form onSubmit={handleJoin} noValidate>
         <StageField
