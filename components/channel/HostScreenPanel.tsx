@@ -102,10 +102,10 @@ export function HostScreenPanel({
   }
 
   return (
-    <div className="relative flex size-full items-center justify-center bg-stage-wall p-3 animate-in fade-in duration-300">
+    <div className="relative flex size-full items-center justify-center animate-in fade-in duration-300">
       <div
         id={HOST_SCREEN_STAGE_ID}
-        className={`flex size-full items-center justify-center overflow-hidden rounded-lg ${isSharing ? "bg-black" : "bg-card"}`}
+        className={`flex size-full items-center justify-center ${isSharing ? "bg-black" : "bg-card"}`}
       >
         <video
           ref={videoRef}
@@ -126,7 +126,7 @@ export function HostScreenPanel({
         )}
       </div>
       {role === "host" && (
-        <div className="absolute top-8 right-8 flex gap-2">
+        <div className="absolute top-5 right-5 flex gap-2">
           {isSharing ? (
             <Button
               variant="outline"
@@ -160,7 +160,7 @@ export function HostScreenPanel({
       {error && (
         <p
           role="alert"
-          className="absolute inset-x-8 bottom-8 flex items-start gap-2 rounded-md bg-background/90 px-4 py-3 text-base break-keep text-destructive"
+          className="absolute inset-x-5 bottom-5 flex items-start gap-2 rounded-md bg-background/90 px-4 py-3 text-base break-keep text-destructive"
         >
           <AlertTriangle className="mt-1 size-4 shrink-0" />
           {error}
