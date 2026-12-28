@@ -1,7 +1,7 @@
-# Slipfile 구현 계획
+# Onair 구현 계획
 
 작성 날짜: 2026. 10. 07.
-수정 날짜: 2026. 10. 07.
+수정 날짜: 2026. 12. 29.
 
 이 문서는 임시 Channel의 화면 공유, 채팅, 파일 전송을 구현할 개발자를 위한 설계안이다.
 코드는 사용할 API와 핵심 처리 흐름을 보여주는 구현 예시이다.
@@ -13,7 +13,7 @@
   - 임시 Channel 생성과 입장을 구현한다.
   - URL과 QR 코드로 Channel을 공유한다.
   - 호스트의 기기 화면 또는 카메라 화면을 공유한다.
-  - 참여자 채팅, 파일 전송, 브라우저 파일 열기, 다운로드를 구현한다.
+  - 참여자 채팅, 파일 전송, 다운로드를 구현한다.
     근거: `AGENTS.md:15`
 - **데이터 처리 원칙**
   - Channel과 Participant 정보를 DB에 저장하지 않는다.
@@ -21,9 +21,9 @@
   - Presence로 참여자 상태를 관리한다.
   - Broadcast로 WebRTC Signaling을 전달한다.
   - RTCDataChannel로 파일을 전달한다.
-    근거: `AGENTS.md:32`
+    근거: `AGENTS.md:30`
 - **현재 코드**
-  - `app/page.tsx:1`은 Next.js 초기 화면이다.
+  - `app/(stage)/page.tsx:1`은 메인 페이지이다.
   - `database/client.ts:1`은 기존 Supabase 브라우저 클라이언트 생성 함수이다.
   - `database/server.ts:1`은 서버용 Supabase 클라이언트 생성 함수이다.
   - `database/schema.sql`은 확인 시점에 0바이트이다.
@@ -32,7 +32,7 @@
   - 로컬 설정에서는 Supabase anonymous sign-in이 비활성화되어 있다.
     근거: `supabase/config.toml:86`, `supabase/config.toml:177`
 - **조사 보고서**
-  - `deep-research-report.md:1`부터 414행까지 확인했다.
+  - `docs/webrtc-research.md:1`부터 416행까지 확인했다.
   - 핵심 WebRTC API, 네트워크 구조, 모바일 수명주기, 파일 전송 제약을 구현 근거로 사용한다.
   - 보고서의 내부 citation 식별자 대신 열람 가능한 공식 링크를 사용한다.
 
@@ -41,7 +41,7 @@
 - **호스트 중심 영상과 참여자 간 데이터 연결을 제안한다.** [추론]
   호스트만 화면을 공유하지만 파일과 채팅은 참여자 사이에 전달해야 한다.
   영상은 호스트에서 각 게스트로 보내고 데이터는 참여자 쌍마다 직접 연결하면 기존 데이터 처리 원칙을 유지할 수 있다.
-  근거: `AGENTS.md:19`, `AGENTS.md:38`, `deep-research-report.md:214`
+  근거: `AGENTS.md:17`, `AGENTS.md:36`, `docs/webrtc-research.md:216`
 - **브라우저가 서비스 상태를 소유한다.**
   - Channel, 참여자 목록, 채팅, 전송 진행률은 메모리에 둔다.
   - 기존 `database/client.ts`를 재사용한다.
@@ -62,7 +62,7 @@
   - 게스트가 G명이고 영상 비트레이트가 R이면 호스트 영상 업로드는 단순 모델에서 `G × R`이다.
   - 같은 파일을 G명에게 보내면 송신자는 파일 내용을 G번 전송한다.
   - 참여자 상한과 영상 품질은 실제 기기와 네트워크 측정 후 결정한다.
-    근거: `deep-research-report.md:223`
+    근거: `docs/webrtc-research.md:225`
 
 ```text
 참여자 ↔ Supabase Presence: 접속 상태
@@ -88,8 +88,7 @@
 | 채팅         | `createDataChannel()`, `send()`, `message` | 브라우저 메모리   |
 | 파일 전송    | `File.slice()`, `arrayBuffer()`, `send()`  | 송수신 브라우저   |
 | 혼잡 제어    | `bufferedAmount`, `bufferedamountlow`      | 송신 버퍼         |
-| 파일 열기    | `Blob`, `URL.createObjectURL()`            | 브라우저 메모리   |
-| 다운로드     | `<a download>`                             | 사용자 기기       |
+| 다운로드     | `URL.createObjectURL()`, `<a download>`    | 사용자 기기       |
 | 연결 복구    | `restartIce()`, 연결 상태 이벤트           | 브라우저 메모리   |
 | 자원 정리    | `stop()`, `close()`, `removeChannel()`     | 해당 연결         |
 
@@ -557,35 +556,13 @@ function receiveAcceptedFile(
   - 이 방식은 파일 전체를 메모리에 모으므로 대용량 파일을 무제한 지원하지 않는다.
   - 재개 전송과 전체 파일 hash 검증은 별도 구현 범위이다.
 
-## 파일 열기와 다운로드
+## 파일 다운로드
 
-- **파일 실행의 범위**
-  - 이미지, 텍스트, 브라우저가 지원하는 영상과 오디오는 열기를 제공한다.
-  - 실행 파일과 설치 파일은 다운로드만 제공한다.
-  - HTML 실행은 사용자 선택 후 격리된 iframe에서만 제공한다.
+- **수신 파일 보관**
+  - 수신 파일은 일반 binary Blob으로 보관한다.
   - 수신 파일의 확장자와 MIME 선언을 안전성 증명으로 사용하지 않는다.
-  - 미리보기용 형식을 결정하기 전에는 일반 binary Blob으로 보관한다.
-- **HTML 격리**
-  - `allow-scripts`를 사용하면 수신 HTML의 JavaScript가 실행된다.
-  - `allow-same-origin`은 함께 추가하지 않는다.
-  - script 실행이 필요 없는 문서는 빈 sandbox를 사용한다.
-  - sandbox는 HTML의 외부 네트워크 요청까지 모두 차단하지 않는다.
-  - 불특정 사용자의 HTML을 안전하게 실행한다고 보장하려면 별도 origin과 CSP 설계가 필요하다.
-  - 여러 파일의 상대 경로와 외부 의존성은 단일 Blob URL만으로 재현되지 않는다.
-    근거: [iframe sandbox](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe)
 
 ```tsx
-function HtmlPreview({ url }: { url: string }) {
-  return (
-    <iframe
-      title="수신 HTML 미리보기"
-      src={url}
-      sandbox="allow-scripts"
-      referrerPolicy="no-referrer"
-    />
-  );
-}
-
 function createReceivedFileUrl(blob: Blob) {
   return URL.createObjectURL(blob);
 }
@@ -600,8 +577,8 @@ function FileDownload({ url, name }: { url: string; name: string }) {
 ```
 
 - **URL 수명**
-  - 미리보기와 다운로드가 사용하는 동안 object URL을 유지한다.
-  - 파일 제거, 미리보기 해제, Channel 종료 시 `URL.revokeObjectURL()`을 호출한다.
+  - 다운로드가 사용하는 동안 object URL을 유지한다.
+  - 파일 제거와 Channel 종료 시 `URL.revokeObjectURL()`을 호출한다.
   - 다운로드 클릭 직후 URL을 즉시 폐기하지 않는다.
   - 파일명에서 경로 문자와 제어 문자를 제거하고 길이를 제한한다.
     근거: [Object URL](https://developer.mozilla.org/en-US/docs/Web/API/URL/createObjectURL_static)
@@ -626,7 +603,7 @@ function FileDownload({ url, name }: { url: string; name: string }) {
   - private 채널은 인증과 Realtime RLS 정책이 필요하다.
   - anonymous sign-in도 인증 사용자 데이터를 생성하므로 무단 도입하지 않는다.
   - Channel과 Participant 행을 저장하지 않는다면 서명된 JWT claim을 검증하는 정책을 검토할 수 있다.
-  - JWT 발급·갱신·만료·호스트 권한 검증은 신뢰할 수 있는 발급 주체가 필요하다.
+  - JWT 발급, 갱신, 만료와 호스트 권한 검증에는 신뢰할 수 있는 발급 주체가 필요하다.
   - 채널 접근 권한과 개별 Broadcast 발신자의 신원 검증을 구분한다.
     근거: [Supabase Realtime Authorization](https://supabase.com/docs/guides/realtime/authorization)
 - **키 관리**
@@ -653,13 +630,13 @@ function FileDownload({ url, name }: { url: string; name: string }) {
   - 미지원 환경에서는 화면 공유 버튼을 숨기고 카메라 공유를 제공한다.
   - iOS 브라우저의 기능을 desktop Chrome 버전으로 추정하지 않는다.
   - 실제 기기에서 API 검사와 권한 요청 결과를 확인한다.
-    근거: `deep-research-report.md:111`
+    근거: `docs/webrtc-research.md:113`
 - **백그라운드**
   - 화면 잠금과 앱 전환 중 지속 전송을 보장하지 않는다.
   - Service Worker에 RTCPeerConnection을 옮겨 연결을 유지하는 구조로 만들지 않는다.
   - `visibilitychange` 복귀 시 track과 연결 상태를 확인한다.
   - 화면 공유 재시작에는 다시 사용자 동작이 필요할 수 있다.
-    근거: `deep-research-report.md:118`, `deep-research-report.md:136`
+    근거: `docs/webrtc-research.md:120`, `docs/webrtc-research.md:138`
 - **규모와 한도**
   - Realtime 연결 수와 메시지 한도는 사용 중인 요금제와 설정을 확인한다.
   - 가격이나 참여자 상한을 조사 보고서의 고정 숫자로 확정하지 않는다.
@@ -691,7 +668,6 @@ function FileDownload({ url, name }: { url: string; name: string }) {
 ## 구현 위치
 
 아래는 실제 기능 구현 시의 파일 배치 제안이다.
-이 문서를 생성하는 작업에서는 아래 파일을 생성하거나 수정하지 않는다.
 
 ```text
 app/
@@ -723,7 +699,7 @@ database/
   - 녹화, 서버 파일 보관, 전송 기록 복원, 호스트 승계를 추가하지 않는다.
   - Encoded Transform 기반 별도 E2EE는 초기 P2P 요구사항의 필수 요소로 넣지 않는다.
   - 초기 서비스 요구사항과 보안 요구가 달라질 때 다시 판단한다.
-    근거: `AGENTS.md:15`, `deep-research-report.md:297`
+    근거: `AGENTS.md:15`, `docs/webrtc-research.md:299`
 
 ## 검증 기준
 
@@ -747,11 +723,7 @@ database/
    - 수락과 거절, 취소, 연결 종료, 완료 응답 누락을 확인한다.
    - 예정 크기 초과와 부족 수신을 확인한다.
    - 한 명 또는 여러 명에게 보낸 파일의 원본 바이트를 대조한다.
-6. **파일 열기**
-   - 지원 형식과 다운로드 전용 형식을 확인한다.
-   - 수신 HTML이 부모 페이지의 저장소와 DOM에 접근하지 못하는지 확인한다.
-   - 외부 요청 제약은 별도 CSP 정책에 맞게 확인한다.
-7. **정리와 자원**
+6. **정리와 자원**
    - 퇴장 후 캡처 표시, 연결, 타이머, object URL이 남지 않는지 확인한다.
    - 동시 전송과 장시간 사용의 메모리 및 호스트 업로드를 측정한다.
 
@@ -765,8 +737,6 @@ database/
   제공자, 배포 지역, 단기 자격 증명 발급 주체
 - **QR 생성**
   로컬 QR 라이브러리 추가 승인
-- **파일 실행**
-  단순 열기 또는 사용자 HTML script 실행의 허용 범위
 - **서비스 한도**
   참여자 수, 파일 크기, 총 보관 바이트, 동시 전송 수
 - **동작 검증**
@@ -785,11 +755,11 @@ database/
   - [Realtime Limits](https://supabase.com/docs/guides/realtime/limits) `본문 열람`
 - **영상과 파일 API** [확인 완료]
   - W3C WebRTC와 Screen Capture 사양 `본문 열람`
-  - MDN 협상, DataChannel, replaceTrack, iframe, Object URL 문서 `본문 열람`
+  - MDN 협상, DataChannel, replaceTrack, Object URL 문서 `본문 열람`
   - [WebRTC TURN](https://webrtc.org/getting-started/turn-server) `본문 열람`
 - **Next.js와 QR** [확인 완료]
   - 설치된 Next.js 16.3.4 use-client 및 dynamic-routes 가이드 `전문 열람`
   - [Next.js use client](https://nextjs.org/docs/app/api-reference/directives/use-client) `본문 열람`
   - [node-qrcode](https://github.com/soldair/node-qrcode) `본문 열람`
 - **실제 운영 환경** [미조사]
-  - 원격 프로젝트 설정과 실기기 성능은 문서 조사만으로 확인하지 않는다.
+  - 원격 Supabase 프로젝트 설정과 실기기 성능은 문서 조사 범위에서 제외했다.
