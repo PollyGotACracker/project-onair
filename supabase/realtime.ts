@@ -11,6 +11,7 @@ interface ChannelPresence {
   avatarIndex: number;
   isHost: boolean;
   channelTitle: string;
+  isMobile?: boolean;
 }
 
 interface ChatBroadcast extends ChannelPresence {
@@ -66,7 +67,8 @@ function isChannelPresence(value: unknown): value is ChannelPresence {
     typeof value.isHost === "boolean" &&
     "channelTitle" in value &&
     typeof value.channelTitle === "string" &&
-    value.channelTitle.length <= 30
+    value.channelTitle.length <= 30 &&
+    (!("isMobile" in value) || typeof value.isMobile === "boolean")
   );
 }
 
@@ -194,6 +196,7 @@ export function connectChannel(
     avatarIndex: session.avatarIndex,
     isHost: session.isHost,
     channelTitle: session.channelTitle ?? "",
+    isMobile: matchMedia("(pointer: coarse)").matches,
   };
   if (!/^[A-Z0-9]{4,8}$/.test(channelId) || !isChannelPresence(metadata)) {
     throw new Error("방 코드 또는 참여자 정보가 올바르지 않습니다.");
@@ -312,6 +315,7 @@ export function connectChannel(
           isHost: entry.isHost,
           isSelf: id === presenceKey,
           status: "online",
+          isMobile: entry.isMobile,
           channelTitle: entry.channelTitle,
         });
         break;
