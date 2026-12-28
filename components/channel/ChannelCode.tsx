@@ -26,7 +26,7 @@ export function ChannelCode({ code, className }: ChannelCodeProps) {
     <button
       type="button"
       onClick={handleClick}
-      aria-label={`Channel 코드 ${code} 복사`}
+      aria-label={`채널 코드 ${code} 복사`}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-base tracking-widest uppercase transition-colors hover:bg-muted",
         className,
