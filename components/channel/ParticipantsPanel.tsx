@@ -32,8 +32,8 @@ function ParticipantsTabs({
   onSendMessage,
 }: ParticipantsProps) {
   return (
-    <Tabs defaultValue="participants" className="min-h-0 flex-1">
-      <div className="flex items-center gap-2 p-2">
+    <Tabs defaultValue="participants" className="min-h-0 flex-1 gap-0">
+      <div className="flex items-center gap-2 p-2 pb-0">
         <TabsList className="flex-1 p-0 group-data-horizontal/tabs:h-9">
           <TabsTrigger value="participants" className="gap-1.5">
             참여자
