@@ -5,8 +5,9 @@ const PARTICIPANT_ROW_COUNT = 3;
 /** 채널 연결 중 화면 공유 영역에 표시되는 스켈레톤. */
 export function HostScreenSkeleton() {
   return (
-    <div className="flex size-full items-center justify-center">
-      <Skeleton className="aspect-video h-full max-w-full rounded-lg" />
+    <div className="flex size-full flex-col items-center justify-center gap-2 bg-card px-6">
+      <Skeleton className="size-8" />
+      <Skeleton className="h-6 w-80 max-w-full" />
     </div>
   );
 }
@@ -14,14 +15,14 @@ export function HostScreenSkeleton() {
 function ParticipantsSkeleton() {
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-border p-2">
-        <Skeleton className="h-8 flex-1 rounded-lg" />
-        <Skeleton className="size-7" />
+      <div className="flex items-center gap-2 p-2 pb-0">
+        <Skeleton className="h-9 flex-1 rounded-lg" />
+        <Skeleton className="size-9 rounded-lg" />
       </div>
-      <div className="space-y-0.5 p-1">
+      <div className="space-y-0.5 px-1 py-1.5">
         {Array.from({ length: PARTICIPANT_ROW_COUNT }, (_, index) => (
           <div key={index} className="flex items-center gap-2.5 px-2 py-1.5">
-            <Skeleton className="size-7 rounded-full" />
+            <Skeleton className="size-8 rounded-full" />
             <Skeleton className="h-4 w-24" />
           </div>
         ))}
@@ -34,18 +35,19 @@ function ParticipantsSkeleton() {
 export function ChannelSkeleton() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4 sm:px-6">
-        <Skeleton className="h-6 w-24" />
+      <div className="dark flex h-14 shrink-0 items-center justify-between border-b border-border bg-stage-wall px-4 sm:px-6 lg:h-16">
+        <Skeleton className="h-7 w-24" />
         <div className="flex gap-2">
           <Skeleton className="size-8" />
           <Skeleton className="size-8" />
         </div>
       </div>
       <div className="flex min-h-0 w-full flex-1">
-        <div className="hidden w-72 shrink-0 flex-col gap-4 border-r border-border p-4 lg:flex">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-32 w-full" />
-          <Skeleton className="w-full flex-1" />
+        <div className="hidden w-80 shrink-0 flex-col gap-3 border-r border-border px-4 pt-2 pb-4 lg:flex">
+          <Skeleton className="my-1 h-7 w-24" />
+          <Skeleton className="h-58 w-full rounded-lg" />
+          <Skeleton className="w-full flex-1 rounded-xl" />
+          <Skeleton className="h-5 w-40" />
         </div>
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1">
@@ -55,7 +57,7 @@ export function ChannelSkeleton() {
             <ParticipantsSkeleton />
           </div>
         </div>
-        <div className="hidden w-72 shrink-0 border-l border-border lg:block">
+        <div className="hidden w-80 shrink-0 border-l border-border lg:block">
           <ParticipantsSkeleton />
         </div>
       </div>
