@@ -145,7 +145,7 @@ export function HostScreenPanel({
         )}
       </div>
       {role === "host" && (
-        <div className="absolute top-5 right-5 flex gap-2">
+        <div className="absolute top-3 right-3 flex gap-2 lg:top-5 lg:right-5">
           {isSharing ? (
             <>
               {/* 방향 정보가 없는 데스크톱 웹캠과 화면 공유에서는 전환 버튼을 표시하지 않는다. */}
@@ -215,7 +215,7 @@ export function HostScreenPanel({
       {error && (
         <p
           role="alert"
-          className="absolute inset-x-5 bottom-5 flex items-start gap-2 rounded-md bg-background/90 px-4 py-3 text-base break-keep text-destructive"
+          className="absolute inset-x-3 bottom-3 flex items-start gap-2 rounded-md lg:inset-x-5 lg:bottom-5 bg-background/90 px-4 py-3 text-base break-keep text-destructive"
         >
           <AlertTriangle className="mt-1 size-4 shrink-0" />
           {error}
