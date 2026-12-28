@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+import { CursorIcon } from "@/components/common/CursorIcon";
 import { cn } from "@/utils/utils";
 
 interface StageCursorProps {
@@ -18,18 +19,7 @@ export function StageCursor({ ref, className }: StageCursorProps) {
         className,
       )}
     >
-      <svg
-        viewBox="0 0 24 24"
-        className="size-5 shrink-0 sm:size-[26px]"
-      >
-        <path
-          d="M2.6 2.6 21.4 9.4 12.6 12.6 9.4 21.4Z"
-          fill="currentColor"
-          stroke="#fff"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <CursorIcon className="size-5 shrink-0 sm:size-[26px]" />
       <span className="mt-[15px] -ml-1 h-[22px] max-w-[62px] truncate rounded-[5px] bg-current px-[7px] text-[13px] leading-[22px] font-semibold [-webkit-text-fill-color:#fff] group-data-flipped/cursor:-translate-x-[calc(100%+12px)] sm:mt-5 sm:h-[27px] sm:max-w-[116px] sm:rounded-md sm:px-2.5 sm:text-stage-label sm:leading-[27px]" />
     </div>
   );

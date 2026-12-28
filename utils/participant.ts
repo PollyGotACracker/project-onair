@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { ParticipantSession } from "@/types/participant";
 
 function getStorageKey(channelId: string): string {
-  return `slipfile:channel:${channelId}`;
+  return `onair:channel:${channelId}`;
 }
 
 /**

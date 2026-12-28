@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import type { CursorShare } from "@/lib/cursor";
 import { createFileShare } from "@/lib/file-share";
 import { downloadRequestedFiles } from "@/lib/file-transfer";
 import type { FileTransfer } from "@/types/file";
@@ -19,10 +20,12 @@ interface FileShareState {
 const FileShareContext = createContext<FileShareState | null>(null);
 
 /** 데스크톱과 모바일 파일 UI에서 공유하는 전송 상태. */
-export function FileShareProvider({ channelId, session, isEnabled, children }: {
+export function FileShareProvider({ channelId, session, isEnabled, cursorShare, children }: {
   channelId: string;
   session: ParticipantSession;
   isEnabled: boolean;
+  /** 파일 공유 연결을 함께 사용하는 커서 공유 객체. */
+  cursorShare: CursorShare;
   children: ReactNode;
 }) {
   const shareRef = useRef<ReturnType<typeof createFileShare> | null>(null);
@@ -60,7 +63,7 @@ export function FileShareProvider({ channelId, session, isEnabled, children }: {
           if (!isActive) return;
           requestedIds.clear();
           setError(value);
-        });
+        }, cursorShare);
       shareRef.current = share;
       return () => {
         isActive = false;
@@ -74,7 +77,7 @@ export function FileShareProvider({ channelId, session, isEnabled, children }: {
       });
       return () => { isActive = false; };
     }
-  }, [channelId, session, isEnabled]);
+  }, [channelId, session, isEnabled, cursorShare]);
 
   function handleAddFiles(value: File[]) {
     setError(null);

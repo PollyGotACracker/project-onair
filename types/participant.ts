@@ -17,6 +17,8 @@ export interface Participant {
   isSelf: boolean;
   /** 참여자의 연결 상태. */
   status: StatusTone;
+  /** 휴대폰이나 태블릿처럼 터치가 기본 입력인 기기로 접속했는지 여부. */
+  isMobile?: boolean;
   /**
    * `ParticipantAvatar`의 `AVATAR_ICONS` 배열 인덱스.
    * 참여자 세션이 없으면 값이 없을 수 있다.

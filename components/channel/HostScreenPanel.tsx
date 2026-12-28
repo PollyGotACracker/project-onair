@@ -2,7 +2,9 @@
 
 import { AlertTriangle, MonitorX, SwitchCamera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { SharedCursors } from "@/components/channel/SharedCursors";
 import { Button } from "@/components/ui/button";
+import type { CursorShare } from "@/lib/cursor";
 import { type CameraFacing, createScreenShare } from "@/lib/screen-share";
 import type { ParticipantSession } from "@/types/participant";
 import { getErrorMessage } from "@/utils/error";
@@ -11,6 +13,7 @@ interface HostScreenPanelProps {
   role: "host" | "participant";
   channelId: string;
   session: ParticipantSession;
+  cursorShare: CursorShare;
 }
 
 /** 전체 화면 보기 버튼이 대상으로 삼는 화면 공유 영역의 DOM id. */
@@ -20,11 +23,13 @@ export function HostScreenPanel({
   role,
   channelId,
   session,
+  cursorShare,
 }: HostScreenPanelProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const screenShareRef = useRef<ReturnType<typeof createScreenShare> | null>(
     null,
   );
+  const [videoRatio, setVideoRatio] = useState(16 / 9);
   const [isSharing, setIsSharing] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -115,6 +120,11 @@ export function HostScreenPanel({
     }
   }
 
+  function handleVideoResize() {
+    const { videoWidth, videoHeight } = videoRef.current ?? {};
+    if (videoWidth && videoHeight) setVideoRatio(videoWidth / videoHeight);
+  }
+
   function handleStopSharing() {
     setError(null);
     screenShareRef.current?.stop();
@@ -122,17 +132,23 @@ export function HostScreenPanel({
 
   return (
     <div className="relative flex size-full items-center justify-center animate-in fade-in duration-300">
+      {/* 공유 중에는 터치로 끄는 동안 커서가 끊기지 않게 하고 두 손가락 확대는 유지한다. */}
       <div
         id={HOST_SCREEN_STAGE_ID}
-        className={`flex size-full items-center justify-center ${isSharing ? "bg-black" : "bg-stage-paper dark:bg-card"}`}
+        className={`relative flex size-full items-center justify-center ${isSharing ? "touch-pinch-zoom bg-black" : "bg-stage-paper dark:bg-card"}`}
       >
         <video
           ref={videoRef}
           playsInline // 전체화면이 아닌 페이지 안에서 재생
           controls
+          onLoadedMetadata={handleVideoResize}
+          onResize={handleVideoResize}
           aria-label="호스트 공유 화면"
           className={`size-full object-contain ${isSharing ? "" : "hidden"}`}
         />
+        {isSharing && (
+          <SharedCursors cursorShare={cursorShare} ratio={videoRatio} />
+        )}
         {!isSharing && (
           <div className="flex flex-col items-center gap-2 px-6 text-center break-keep text-muted-foreground">
             <MonitorX className="size-8" />

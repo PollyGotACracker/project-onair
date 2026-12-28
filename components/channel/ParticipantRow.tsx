@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { Smartphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ParticipantAvatar } from "@/components/common/ParticipantAvatar";
 import { StatusDot } from "@/components/common/StatusDot";
@@ -31,6 +32,13 @@ export function ParticipantRow({ participant, style }: ParticipantRowProps) {
         <p className="truncate text-base font-medium">{participant.nickname}</p>
       </div>
       <div className="flex items-center gap-1">
+        {participant.isMobile && (
+          <Smartphone
+            role="img"
+            aria-label="모바일로 접속"
+            className="size-4 text-muted-foreground"
+          />
+        )}
         {participant.isHost && (
           <Badge variant="secondary" className="text-xs">
             호스트
