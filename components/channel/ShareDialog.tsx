@@ -16,6 +16,7 @@ import { Separator } from "@/components/ui/separator";
 import { CopyButton } from "@/components/common/CopyButton";
 import { ChannelCode } from "@/components/channel/ChannelCode";
 import { QrSlot } from "@/components/channel/QrSlot";
+import { SERVICE_NAME } from "@/lib/service";
 
 interface ShareDialogProps {
   shareUrl: string;
@@ -27,7 +28,7 @@ export function ShareDialog({ shareUrl }: ShareDialogProps) {
 
   async function handleShare() {
     try {
-      await navigator.share({ title: "Slipfile 채널", url: shareUrl });
+      await navigator.share({ title: `${SERVICE_NAME} 채널`, url: shareUrl });
     } catch {
       // 무시: 공유 시트를 닫은 경우이며 링크 복사로 대신할 수 있음
     }
