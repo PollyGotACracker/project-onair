@@ -44,7 +44,7 @@ export function ChannelMobileMenu({
       </SheetTrigger>
       <SheetContent
         side="right"
-        className="flex w-72 max-w-[85vw] flex-col gap-0 overflow-y-auto p-0"
+        className="dark bg-stage-wall text-foreground flex w-72 max-w-[85vw] flex-col gap-0 overflow-y-auto p-0"
       >
         <SheetHeader className="border-b border-border">
           <SheetTitle>메뉴</SheetTitle>
@@ -54,21 +54,21 @@ export function ChannelMobileMenu({
         </SheetHeader>
 
         <div className="flex h-16 items-center justify-between px-4">
-          <span className="text-sm font-medium text-muted-foreground">
+          <span className="text-base font-medium text-muted-foreground">
             연결 상태
           </span>
           <ConnectionPill state={connection} />
         </div>
         <Separator />
         <div className="flex h-16 items-center justify-between px-4">
-          <span className="text-sm font-medium text-muted-foreground">
+          <span className="text-base font-medium text-muted-foreground">
             채널 공유
           </span>
           <ShareDialog shareUrl={shareUrl} />
         </div>
         <Separator />
         <div className="flex h-16 items-center justify-between px-4">
-          <span className="text-sm font-medium text-muted-foreground">
+          <span className="text-base font-medium text-muted-foreground">
             테마
           </span>
           <ThemeToggle />

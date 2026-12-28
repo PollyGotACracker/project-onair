@@ -25,19 +25,19 @@ export function ParticipantRow({ participant, style }: ParticipantRowProps) {
       <ParticipantAvatar
         nickname={participant.nickname}
         avatarIndex={participant.avatarIndex}
-        className="size-7"
+        className="size-8"
       />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{participant.nickname}</p>
+        <p className="truncate text-base font-medium">{participant.nickname}</p>
       </div>
       <div className="flex items-center gap-1">
         {participant.isHost && (
-          <Badge variant="secondary" className="text-2xs">
+          <Badge variant="secondary" className="text-xs">
             호스트
           </Badge>
         )}
         {participant.isSelf && (
-          <Badge variant="outline" className="text-2xs">
+          <Badge variant="outline" className="text-xs">
             나
           </Badge>
         )}

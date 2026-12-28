@@ -24,7 +24,7 @@ export default function ChannelError({
           <div className="flex size-11 items-center justify-center rounded-full bg-destructive/10">
             <WifiOff className="size-5 text-destructive" />
           </div>
-          <CardTitle>Channel 연결이 끊어졌습니다</CardTitle>
+          <CardTitle>채널 연결이 끊어졌습니다</CardTitle>
           <CardDescription>
             네트워크 상태를 확인한 뒤 다시 시도해 주세요.
           </CardDescription>

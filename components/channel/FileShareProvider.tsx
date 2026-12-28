@@ -5,6 +5,7 @@ import { createFileShare } from "@/lib/file-share";
 import { downloadRequestedFiles } from "@/lib/file-transfer";
 import type { FileTransfer } from "@/types/file";
 import type { ParticipantSession } from "@/types/participant";
+import { getErrorMessage } from "@/utils/error";
 
 interface FileShareState {
   files: FileTransfer[];
@@ -69,7 +70,7 @@ export function FileShareProvider({ channelId, session, isEnabled, children }: {
       };
     } catch (value) {
       queueMicrotask(() => {
-        if (isActive) setError(value instanceof Error ? value.message : "파일 공유에 실패했습니다.");
+        if (isActive) setError(getErrorMessage(value, "파일 공유에 실패했습니다."));
       });
       return () => { isActive = false; };
     }

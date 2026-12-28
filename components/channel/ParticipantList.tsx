@@ -15,7 +15,7 @@ export function ParticipantList({
   });
   return (
     <ScrollArea className="h-full">
-      <ul className="space-y-0.5 p-1">
+      <ul className="space-y-0.5 px-1 py-1.5">
         {sortedParticipants.map((participant, index) => (
           <ParticipantRow
             key={participant.id}

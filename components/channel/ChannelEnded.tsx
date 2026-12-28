@@ -12,7 +12,7 @@ export function ChannelEnded() {
         <h1 className="text-xl font-semibold tracking-tight">
           채널이 종료되었습니다.
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base text-muted-foreground">
           호스트가 나가서 이 채널은 더 이상 사용할 수 없습니다.
         </p>
       </div>

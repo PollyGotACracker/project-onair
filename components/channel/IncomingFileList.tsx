@@ -11,13 +11,13 @@ export function IncomingFileList() {
   const isReceiving = incomingFiles.some((file) => file.status === "receiving");
   if (!isReady && incomingFiles.length === 0)
     return (
-      <p className="p-4 text-sm text-muted-foreground">
+      <p className="p-4 text-base text-muted-foreground">
         공유 파일을 준비 중입니다.
       </p>
     );
   if (isReady && incomingFiles.length === 0)
     return (
-      <p className="p-4 text-sm text-muted-foreground">
+      <p className="p-4 text-base text-muted-foreground">
         아직 공유된 파일이 없습니다.
       </p>
     );

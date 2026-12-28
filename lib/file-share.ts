@@ -9,6 +9,7 @@ import {
 } from "@/lib/file-transfer";
 import type { FileTransfer } from "@/types/file";
 import type { ParticipantSession } from "@/types/participant";
+import { getErrorMessage } from "@/utils/error";
 
 /** 상대 참여자와의 파일 공유 연결 정보. */
 interface FilePeer {
@@ -95,7 +96,7 @@ export function createFileShare(
   function reportError(error: unknown) {
     if (!isClosed)
       onError(
-        error instanceof Error ? error.message : "파일 공유에 실패했습니다.",
+        getErrorMessage(error, "파일 공유에 실패했습니다."),
       );
   }
 
@@ -131,7 +132,7 @@ export function createFileShare(
 
   function fail(id: string, error: unknown) {
     if (!tasks.has(id)) return;
-    const message = error instanceof Error ? error.message : "파일 전송 실패";
+    const message = getErrorMessage(error, "파일 전송 실패");
     const transfer = transfers.get(id);
     update(id, { status: "failed", error: message });
     if (transfer) {

@@ -1,10 +1,11 @@
 "use client";
 
-import { MonitorX } from "lucide-react";
+import { AlertTriangle, MonitorX, SwitchCamera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { createScreenShare } from "@/lib/screen-share";
+import { type CameraFacing, createScreenShare } from "@/lib/screen-share";
 import type { ParticipantSession } from "@/types/participant";
+import { getErrorMessage } from "@/utils/error";
 
 interface HostScreenPanelProps {
   role: "host" | "participant";
@@ -27,12 +28,13 @@ export function HostScreenPanel({
   const [isSharing, setIsSharing] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [facingMode, setFacingMode] = useState<string>();
   const [error, setError] = useState<string | null>(null);
+  // 채널 연결 후 브라우저에서만 렌더링되므로 navigator를 바로 확인한다.
+  const canShareScreen = Boolean(navigator.mediaDevices?.getDisplayMedia);
 
   function handleError(value: unknown) {
-    setError(
-      value instanceof Error ? value.message : "화면 공유에 실패했습니다.",
-    );
+    setError(getErrorMessage(value, "화면 공유에 실패했습니다."));
   }
 
   useEffect(() => {
@@ -44,6 +46,7 @@ export function HostScreenPanel({
         session,
         (stream) => {
           setIsSharing(stream !== null);
+          setFacingMode(stream?.getVideoTracks()[0]?.getSettings().facingMode);
           // 영상과 음성 트랙이 같은 스트림으로 각각 전달되므로 한 번만 연결한다.
           if (!video || video.srcObject === stream) return;
           video.srcObject = stream;
@@ -56,7 +59,9 @@ export function HostScreenPanel({
               value.name === "NotAllowedError"
             ) {
               video.muted = true;
-              void video.play().catch(handleError);
+              void video
+                .play()
+                .catch(() => setError("영상을 재생하지 못했습니다."));
             }
           });
         },
@@ -83,11 +88,26 @@ export function HostScreenPanel({
     }
   }, [channelId, session]);
 
-  async function handleStartSharing(source: "screen" | "camera") {
+  async function handleStartSharing(
+    source: "screen" | "camera",
+    cameraFacing?: CameraFacing,
+  ) {
     setError(null);
     setIsStarting(true);
     try {
-      await screenShareRef.current?.start(source);
+      await screenShareRef.current?.start(source, cameraFacing);
+    } catch (value) {
+      handleError(value);
+    } finally {
+      setIsStarting(false);
+    }
+  }
+
+  async function handleSwitchCamera() {
+    setError(null);
+    setIsStarting(true);
+    try {
+      await screenShareRef.current?.switchCamera();
     } catch (value) {
       handleError(value);
     } finally {
@@ -104,7 +124,7 @@ export function HostScreenPanel({
     <div className="relative flex size-full items-center justify-center animate-in fade-in duration-300">
       <div
         id={HOST_SCREEN_STAGE_ID}
-        className="flex aspect-video h-full max-w-full items-center justify-center rounded-lg bg-muted/30"
+        className={`flex size-full items-center justify-center ${isSharing ? "bg-black" : "bg-stage-paper dark:bg-card"}`}
       >
         <video
           ref={videoRef}
@@ -114,43 +134,79 @@ export function HostScreenPanel({
           className={`size-full object-contain ${isSharing ? "" : "hidden"}`}
         />
         {!isSharing && (
-          <div className="flex flex-col items-center gap-2 text-center text-muted-foreground">
+          <div className="flex flex-col items-center gap-2 px-6 text-center break-keep text-muted-foreground">
             <MonitorX className="size-8" />
-            <p className="text-sm">
+            <p className="text-base">
               {role === "host"
-                ? "화면 또는 카메라 공유를 시작하면 여기에 표시됩니다."
+                ? `${canShareScreen ? "화면 또는 카메라" : "카메라"} 공유를 시작하면 여기에 표시됩니다.`
                 : "호스트가 화면 또는 카메라 공유를 시작하면 여기에 표시됩니다."}
             </p>
           </div>
         )}
       </div>
       {role === "host" && (
-        <div className="absolute top-3 right-3 flex gap-2">
+        <div className="absolute top-3 right-3 flex gap-2 lg:top-5 lg:right-5">
           {isSharing ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={isStarting}
-              onClick={handleStopSharing}
-            >
-              공유 중지
-            </Button>
+            <>
+              {/* 방향 정보가 없는 데스크톱 웹캠과 화면 공유에서는 전환 버튼을 표시하지 않는다. */}
+              {facingMode && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isStarting}
+                  onClick={handleSwitchCamera}
+                >
+                  <SwitchCamera />
+                  {facingMode === "user" ? "후면으로 전환" : "전면으로 전환"}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isStarting}
+                onClick={handleStopSharing}
+              >
+                공유 중지
+              </Button>
+            </>
           ) : (
             <>
-              <Button
-                size="sm"
-                disabled={isStarting || !isReady}
-                onClick={() => handleStartSharing("screen")}
-              >
-                화면 공유 시작
-              </Button>
+              {canShareScreen && (
+                <Button
+                  size="sm"
+                  disabled={isStarting || !isReady}
+                  onClick={() => handleStartSharing("screen")}
+                >
+                  화면 공유 시작
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
                 disabled={isStarting || !isReady}
                 onClick={() => handleStartSharing("camera")}
+                className="pointer-coarse:hidden"
               >
                 카메라 공유 시작
+              </Button>
+              {/* 휴대폰과 태블릿에서는 공유 전에 카메라 방향을 선택한다. */}
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isStarting || !isReady}
+                onClick={() => handleStartSharing("camera", "environment")}
+                className="hidden pointer-coarse:inline-flex"
+              >
+                후면 카메라
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isStarting || !isReady}
+                onClick={() => handleStartSharing("camera", "user")}
+                className="hidden pointer-coarse:inline-flex"
+              >
+                전면 카메라
               </Button>
             </>
           )}
@@ -159,8 +215,9 @@ export function HostScreenPanel({
       {error && (
         <p
           role="alert"
-          className="absolute bottom-3 left-3 right-3 rounded-md bg-background/90 p-2 text-sm text-destructive"
+          className="absolute inset-x-3 bottom-3 flex items-start gap-2 rounded-md lg:inset-x-5 lg:bottom-5 bg-background/90 px-4 py-3 text-base break-keep text-destructive"
         >
+          <AlertTriangle className="mt-1 size-4 shrink-0" />
           {error}
         </p>
       )}

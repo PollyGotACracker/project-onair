@@ -1,9 +1,8 @@
 "use client";
 
-import { ArrowRight, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { StageButton } from "@/components/stage/StageButton";
 import { generateChannelCode } from "@/supabase/realtime";
 import { getChannelJoinPath } from "@/utils/channel";
 
@@ -18,18 +17,12 @@ export function CreateChannelButton() {
   }
 
   return (
-    <Button
-      size="lg"
+    <StageButton
       onClick={handleCreateChannel}
-      disabled={isCreating}
-      className="h-12 gap-2 bg-primary-gradient px-7 text-base hover:brightness-110"
+      isLoading={isCreating}
+      className="text-[1.375rem] max-lg:text-[1.1875rem]"
     >
       채널 만들기
-      {isCreating ? (
-        <Loader2 className="size-4 animate-spin" />
-      ) : (
-        <ArrowRight className="size-4 transition-transform group-hover/button:translate-x-2" />
-      )}
-    </Button>
+    </StageButton>
   );
 }
