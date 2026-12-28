@@ -22,7 +22,7 @@ export function StageAvatarButton({
   return (
     <button
       type="button"
-      aria-label="랜덤 아바타로 변경"
+      aria-label={`${isHost ? "호스트 아바타, " : ""}랜덤 아바타로 변경`}
       onClick={() => onAvatarIndexChange(getRandomAvatarIndex(avatarIndex))}
       className="absolute top-0 left-0 z-10 flex size-(--avatar-size) translate-x-(--avatar-x) translate-y-(--avatar-y) items-center justify-center rounded-full bg-stage-print text-stage-on-wall outline-offset-3 outline-stage-accent [visibility:var(--avatar-visibility,hidden)] focus-visible:outline-2"
     >

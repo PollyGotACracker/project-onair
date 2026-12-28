@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ConnectionBanner } from "@/components/channel/ConnectionStatus";
 import { HostScreenPanel } from "@/components/channel/HostScreenPanel";
@@ -17,6 +17,7 @@ import { ChannelTopBar } from "@/components/channel/ChannelTopBar";
 import { TransferSidebar } from "@/components/channel/TransferRegion";
 import { FileShareProvider } from "@/components/channel/FileShareProvider";
 import { Button } from "@/components/ui/button";
+import { createCursorShare } from "@/lib/cursor";
 import { connectChannel, type ChannelSessionState } from "@/supabase/realtime";
 import { useParticipantSession } from "@/utils/participant";
 import { getChannelJoinPath, getChannelPath } from "@/utils/channel";
@@ -39,6 +40,10 @@ export function ChannelView({ channelId }: ChannelViewProps) {
   const connectionRef = useRef<ReturnType<typeof connectChannel> | null>(null);
   const { resolved, session: participantSession } =
     useParticipantSession(channelId);
+  const cursorShare = useMemo(
+    () => participantSession && createCursorShare(participantSession),
+    [participantSession],
+  );
 
   useEffect(() => {
     // 참여자 세션이 없으면(예: 공유 링크로 직접 진입) join 페이지로 보낸다.
@@ -87,7 +92,7 @@ export function ChannelView({ channelId }: ChannelViewProps) {
     await connectionRef.current?.sendMessage(body);
   }
 
-  if (!participantSession) {
+  if (!participantSession || !cursorShare) {
     return <ChannelSkeleton />;
   }
 
@@ -116,7 +121,7 @@ export function ChannelView({ channelId }: ChannelViewProps) {
   }
 
   return (
-    <FileShareProvider channelId={channelId} session={participantSession} isEnabled={channelState.connection !== "connecting"}>
+    <FileShareProvider channelId={channelId} session={participantSession} isEnabled={channelState.connection !== "connecting"} cursorShare={cursorShare}>
       <div className="flex h-dvh flex-col overflow-hidden">
         <ChannelTopBar
           title={channelState.title}
@@ -135,6 +140,7 @@ export function ChannelView({ channelId }: ChannelViewProps) {
                   role={role}
                   channelId={channelId}
                   session={participantSession}
+                  cursorShare={cursorShare}
                 />
               ) : (
                 <HostScreenSkeleton />
