@@ -18,6 +18,7 @@ import { connectChannel, type ChannelSessionState } from "@/supabase/realtime";
 import { useParticipantSession } from "@/utils/participant";
 import { getChannelJoinPath, getChannelPath } from "@/utils/channel";
 import type { ChatMessage } from "@/types/message";
+import { getErrorMessage } from "@/utils/error";
 
 interface ChannelViewProps {
   channelId: string;
@@ -70,10 +71,7 @@ export function ChannelView({ channelId }: ChannelViewProps) {
           connection: "failed",
           participants: [],
           isEnded: false,
-          error:
-            error instanceof Error
-              ? error.message
-              : "채널 연결에 실패했습니다.",
+          error: getErrorMessage(error, "채널 연결에 실패했습니다."),
         });
       });
       return () => {
