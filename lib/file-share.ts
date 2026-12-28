@@ -1,4 +1,5 @@
 import { createClient } from "@/database/client";
+import type { CursorShare } from "@/lib/cursor";
 import {
   getSafeFileName,
   isFileOffer,
@@ -70,6 +71,7 @@ export function createFileShare(
   onChange: (files: FileTransfer[]) => void,
   onReady: (isReady: boolean) => void,
   onError: (message: string) => void,
+  cursorShare: CursorShare,
 ) {
   const supabase = createClient();
   const participantId = crypto.randomUUID();
@@ -178,6 +180,7 @@ export function createFileShare(
     const peer = peers.get(peerId);
     if (!peer) return;
     peers.delete(peerId);
+    cursorShare.disconnect(peerId);
     if (!session.isHost && !isClosed) onReady(false);
     clearTimeout(peer.timer);
     for (const transfer of transfers.values()) {
@@ -449,6 +452,7 @@ export function createFileShare(
       abort: new AbortController(),
     };
     peers.set(peerId, peer);
+    cursorShare.connect(peerId, peer.pc);
     peer.timer = setTimeout(() => {
       if (peers.get(peerId) !== peer) return;
       closePeer(peerId);
