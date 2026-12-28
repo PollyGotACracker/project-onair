@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -16 37.2 37.2">
+  <style>
+    .outline { stroke: #1b181d }
+    @media (prefers-color-scheme: dark) { .outline { stroke: #f3eee8 } }
+  </style>
+  <path d="M0-15H13L20-8V11H0Z" fill="#6f9dff"/>
+  <path class="outline" d="M8-5H29V20H8Z" fill="none" stroke-width="2.4"/>
+</svg>
