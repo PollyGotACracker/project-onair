@@ -118,8 +118,7 @@
 
   /* 무대: 벽면과 스크린 (테마 공통, 캔버스에서도 사용) */
   --stage-font:
-    Pretendard, "Pretendard Variable", var(--font-geist-sans), "Noto Sans KR",
-    sans-serif;
+    var(--font-pretendard), "Noto Sans KR", sans-serif;
   --stage-accent: #2356c4;
   --stage-accent-bright: #6f9dff;
   --stage-selection: #cdd5e3;

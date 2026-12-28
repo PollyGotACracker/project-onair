@@ -382,13 +382,15 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
     container.toggleAttribute("data-fallback", true);
   }
 
+  function handleFontsLoaded() {
+    paintedState = "";
+  }
+
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
   canvas.addEventListener("webglcontextlost", handleContextLost);
   canvas.addEventListener("webglcontextrestored", startRenderer);
-  document.fonts.ready.then(() => {
-    paintedState = "";
-  });
+  document.fonts.addEventListener("loadingdone", handleFontsLoaded);
   startRenderer();
   render();
 
@@ -405,6 +407,7 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
     dispose() {
       cancelAnimationFrame(animationFrame);
       resizeObserver.disconnect();
+      document.fonts.removeEventListener("loadingdone", handleFontsLoaded);
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       canvas.removeEventListener("webglcontextrestored", startRenderer);
       renderer?.dispose();
