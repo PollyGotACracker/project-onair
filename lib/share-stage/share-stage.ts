@@ -15,7 +15,7 @@ import {
   type Rect,
   type StageGeometry,
 } from "@/lib/share-stage/geometry";
-import { clamp, ease, mix } from "@/lib/share-stage/math";
+import { ease, mix } from "@/lib/share-stage/math";
 import { readStagePalette } from "@/lib/share-stage/palette";
 import {
   createRoomRenderer,
@@ -38,6 +38,8 @@ import {
 const TRANSITION_SECONDS = 0.62;
 const CARET_BLINK_SECONDS = 1.06;
 const CAMERA_SWAY = 0.22;
+/** 조명 전환을 목표값으로 고정하는 남은 차이. */
+const DARKNESS_SNAP = 0.001;
 /** 움직임 줄이기 설정에서 표시하는 메인 화면의 시각(초). */
 const STILL_LOOP_TIME = 5;
 
@@ -137,7 +139,6 @@ function getHostCursorPoint(
 function getGuestCursorPoint(
   loopTime: number,
   screen: Rect,
-  headline: HeadlineLayout,
   unit: number,
   isStill: boolean,
 ): Point {
@@ -217,6 +218,8 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
   let viewVersion = 0;
   let paintedState = "";
   let darkness = isDarkTheme() ? 1 : 0;
+  let drawnCameraX = 0;
+  let drawnDarkness = 0;
   /** 메인의 두 커서에서 본인 커서로 바뀐 비율. */
   let ownRatio = 0;
   let animationFrame = 0;
@@ -267,7 +270,7 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
       {
         element: guestCursor,
         isOwn: !currentView.isHost,
-        point: getGuestCursorPoint(loopTime, screen, headline, unit, isStill),
+        point: getGuestCursorPoint(loopTime, screen, unit, isStill),
         exampleName: STAGE_GUEST_NAME,
         roleName: "게스트",
       },
@@ -376,10 +379,11 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
     const isCaretVisible =
       !isMain && time % CARET_BLINK_SECONDS < CARET_BLINK_SECONDS / 2;
     ownRatio += ((isMain ? 0 : 1) - ownRatio) * (isStill ? 1 : 0.09);
-    darkness = clamp(
-      darkness +
-        ((isDarkTheme() ? 1 : 0) - darkness) * (isStill ? 1 : 0.12),
-    );
+    const targetDarkness = isDarkTheme() ? 1 : 0;
+    darkness =
+      isStill || Math.abs(targetDarkness - darkness) < DARKNESS_SNAP
+        ? targetDarkness
+        : mix(darkness, targetDarkness, 0.12);
 
     placeCursors(view, screen, loopTime, cameraX, geometry);
     placeAvatar(view, screen, transition, cameraX, geometry);
@@ -403,7 +407,8 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
         ? STAGE_FILES.map((file) => getFileProgress(file, loopTime).toFixed(3))
         : []),
     ].join();
-    if (state !== paintedState) {
+    const isWallChanged = state !== paintedState;
+    if (isWallChanged) {
       paintedState = state;
       painter.paint({
         geometry,
@@ -419,7 +424,16 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
       });
       renderer.uploadWall(wall);
     }
-    renderer.draw(geometry, screen, cameraX, darkness);
+    // 직전 프레임과 같으면 다시 그리지 않는다. 배치 변경과 context 복구는 resize에서 벽면을 다시 전송한다.
+    if (
+      isWallChanged ||
+      cameraX !== drawnCameraX ||
+      darkness !== drawnDarkness
+    ) {
+      renderer.draw(geometry, screen, cameraX, darkness);
+      drawnCameraX = cameraX;
+      drawnDarkness = darkness;
+    }
     // 첫 프레임 전의 canvas는 검은색이므로 그린 뒤에 무대의 요소를 표시한다.
     container.toggleAttribute("data-ready", true);
   }

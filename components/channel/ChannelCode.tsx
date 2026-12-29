@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useState } from "react";
+import { useCopyFeedback } from "@/components/common/use-copy-feedback";
 import { cn } from "@/utils/utils";
 
 interface ChannelCodeProps {
@@ -10,22 +10,12 @@ interface ChannelCodeProps {
 }
 
 export function ChannelCode({ code, className }: ChannelCodeProps) {
-  const [copied, setCopied] = useState(false);
-
-  async function handleClick() {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // 무시: 사용자가 직접 선택해 복사 가능
-    }
-  }
+  const { isCopied, copy } = useCopyFeedback(code);
 
   return (
     <button
       type="button"
-      onClick={handleClick}
+      onClick={copy}
       aria-label={`채널 코드 ${code} 복사`}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1 font-mono text-base tracking-widest uppercase transition-colors hover:bg-muted",
@@ -33,7 +23,7 @@ export function ChannelCode({ code, className }: ChannelCodeProps) {
       )}
     >
       {code}
-      {copied ? (
+      {isCopied ? (
         <Check className="size-3.5 text-status-online" />
       ) : (
         <Copy className="size-3.5 text-muted-foreground" />

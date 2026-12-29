@@ -19,8 +19,27 @@ interface FileShareState {
 
 const FileShareContext = createContext<FileShareState | null>(null);
 
+/** 다운로드를 요청한 파일의 저장을 시작하고, 실패하면 안내 문구를 전달한다. */
+function saveRequestedFiles(
+  files: FileTransfer[],
+  requestedIds: Set<string>,
+  onError: (message: string) => void,
+) {
+  try {
+    downloadRequestedFiles(files, requestedIds);
+  } catch {
+    onError("파일 저장을 시작하지 못했습니다. 다운로드를 다시 눌러 주세요.");
+  }
+}
+
 /** 데스크톱과 모바일 파일 UI에서 공유하는 전송 상태. */
-export function FileShareProvider({ channelId, session, isEnabled, cursorShare, children }: {
+export function FileShareProvider({
+  channelId,
+  session,
+  isEnabled,
+  cursorShare,
+  children,
+}: {
   channelId: string;
   session: ParticipantSession;
   isEnabled: boolean;
@@ -44,15 +63,18 @@ export function FileShareProvider({ channelId, session, isEnabled, cursorShare, 
         setIsReady(false);
         setError(null);
       });
-      return () => { isActive = false; };
+      return () => {
+        isActive = false;
+      };
     }
     try {
-      const share = createFileShare(channelId, session,
+      const share = createFileShare(
+        channelId,
+        session,
         (value) => {
           if (!isActive) return;
           setFiles(value);
-          try { downloadRequestedFiles(value, requestedIds); }
-          catch { setError("파일 저장을 시작하지 못했습니다. 다운로드를 다시 눌러 주세요."); }
+          saveRequestedFiles(value, requestedIds, setError);
         },
         (value) => {
           if (!isActive) return;
@@ -63,7 +85,9 @@ export function FileShareProvider({ channelId, session, isEnabled, cursorShare, 
           if (!isActive) return;
           requestedIds.clear();
           setError(value);
-        }, cursorShare);
+        },
+        cursorShare,
+      );
       shareRef.current = share;
       return () => {
         isActive = false;
@@ -73,9 +97,12 @@ export function FileShareProvider({ channelId, session, isEnabled, cursorShare, 
       };
     } catch (value) {
       queueMicrotask(() => {
-        if (isActive) setError(getErrorMessage(value, "파일 공유에 실패했습니다."));
+        if (!isActive) return;
+        setError(getErrorMessage(value, "파일 공유에 실패했습니다."));
       });
-      return () => { isActive = false; };
+      return () => {
+        isActive = false;
+      };
     }
   }, [channelId, session, isEnabled, cursorShare]);
 
@@ -83,14 +110,14 @@ export function FileShareProvider({ channelId, session, isEnabled, cursorShare, 
     setError(null);
     shareRef.current?.addFiles(value);
   }
+
   function handleDownload(id: string) {
     const file = files.find((item) => item.id === id);
     if (!file || file.direction !== "incoming") return;
     setError(null);
     if (file.status === "complete" && file.url) {
       requestedIdsRef.current.add(id);
-      try { downloadRequestedFiles(files, requestedIdsRef.current); }
-      catch { setError("파일 저장을 시작하지 못했습니다. 다운로드를 다시 눌러 주세요."); }
+      saveRequestedFiles(files, requestedIdsRef.current, setError);
       return;
     }
     if (file.status !== "offered" || !isEnabled || !isReady) return;
@@ -98,11 +125,24 @@ export function FileShareProvider({ channelId, session, isEnabled, cursorShare, 
     shareRef.current?.accept(id);
   }
 
-  return <FileShareContext.Provider value={{
-    files, isReady: isEnabled && isReady, error,
-    addFiles: handleAddFiles, download: handleDownload,
-    remove: (id) => shareRef.current?.remove(id),
-  }}>{children}</FileShareContext.Provider>;
+  function handleRemove(id: string) {
+    shareRef.current?.remove(id);
+  }
+
+  return (
+    <FileShareContext.Provider
+      value={{
+        files,
+        isReady: isEnabled && isReady,
+        error,
+        addFiles: handleAddFiles,
+        download: handleDownload,
+        remove: handleRemove,
+      }}
+    >
+      {children}
+    </FileShareContext.Provider>
+  );
 }
 
 /** 현재 채널의 파일 전송 상태와 동작을 반환하는 Hook. */

@@ -3,7 +3,6 @@ export interface FileTransfer {
   id: string;
   fileId: string;
   peerId: string;
-  peerName: string;
   name: string;
   size: number;
   direction: "outgoing" | "incoming";

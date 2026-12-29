@@ -11,16 +11,11 @@ const TONE_CLASS: Record<StatusTone, string> = {
 interface StatusDotProps {
   tone: StatusTone;
   isPulsing?: boolean;
-  className?: string;
 }
 
-export function StatusDot({
-  tone,
-  isPulsing = false,
-  className,
-}: StatusDotProps) {
+export function StatusDot({ tone, isPulsing = false }: StatusDotProps) {
   return (
-    <span className={cn("relative inline-flex size-2", className)}>
+    <span className="relative inline-flex size-2">
       {isPulsing && (
         <span
           className={cn(

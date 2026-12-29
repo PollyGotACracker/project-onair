@@ -7,9 +7,9 @@ function getStorageKey(channelId: string): string {
 
 /**
  * 새 참여자 세션을 생성하는 함수.
- * channel 진입 시 한 번만 호출하고, 이후에는 {@link loadParticipantSession}으로 재사용한다.
+ * channel 진입 시 한 번만 호출하고, 이후에는 {@link upsertParticipantSession}에서 재사용한다.
  */
-export function createParticipantSession(
+function createParticipantSession(
   nickname: string,
   avatarIndex: number,
   isHost: boolean,
@@ -18,21 +18,23 @@ export function createParticipantSession(
     participantId: crypto.randomUUID(),
     nickname,
     avatarIndex,
-    joinedAt: Date.now(),
     isHost,
   };
 }
 
-/**
- * channelId에 해당하는 참여자 세션을 sessionStorage에서 불러오는 함수.
- * 세션이 없거나 접근할 수 없으면 null을 반환한다.
- */
-export function loadParticipantSession(
-  channelId: string,
-): ParticipantSession | null {
+/** sessionStorage의 참여자 세션 문자열을 읽는 함수. 접근할 수 없으면 null을 반환한다. */
+function readStoredSession(channelId: string): string | null {
   try {
-    const raw = sessionStorage.getItem(getStorageKey(channelId));
-    if (!raw) return null;
+    return sessionStorage.getItem(getStorageKey(channelId));
+  } catch {
+    return null;
+  }
+}
+
+/** 저장된 문자열을 참여자 세션으로 변환하는 함수. 값이 없거나 변환할 수 없으면 null을 반환한다. */
+function parseSession(raw: string | null): ParticipantSession | null {
+  if (!raw) return null;
+  try {
     return JSON.parse(raw) as ParticipantSession;
   } catch {
     return null;
@@ -43,7 +45,7 @@ export function loadParticipantSession(
  * 참여자 세션을 sessionStorage에 저장하는 함수.
  * 저장에 실패해도 예외를 던지지 않는다.
  */
-export function saveParticipantSession(
+function saveParticipantSession(
   channelId: string,
   participantSession: ParticipantSession,
 ): void {
@@ -76,7 +78,7 @@ export function upsertParticipantSession(
   isHost: boolean,
   channelTitle?: string,
 ): ParticipantSession {
-  const existing = loadParticipantSession(channelId);
+  const existing = parseSession(readStoredSession(channelId));
   const participantSession: ParticipantSession = existing
     ? { ...existing, nickname, avatarIndex }
     : createParticipantSession(nickname, avatarIndex, isHost);
@@ -110,27 +112,17 @@ const snapshotCache = new Map<
 function getParticipantSessionSnapshot(
   channelId: string,
 ): ParticipantSessionSnapshot {
-  let raw: string | null;
-  try {
-    raw = sessionStorage.getItem(getStorageKey(channelId));
-  } catch {
-    raw = null;
-  }
+  const raw = readStoredSession(channelId);
 
   const cached = snapshotCache.get(channelId);
   if (cached && cached.raw === raw) {
     return cached.snapshot;
   }
 
-  let session: ParticipantSession | null = null;
-  if (raw) {
-    try {
-      session = JSON.parse(raw) as ParticipantSession;
-    } catch {
-      session = null;
-    }
-  }
-  const snapshot: ParticipantSessionSnapshot = { resolved: true, session };
+  const snapshot: ParticipantSessionSnapshot = {
+    resolved: true,
+    session: parseSession(raw),
+  };
   snapshotCache.set(channelId, { raw, snapshot });
   return snapshot;
 }
