@@ -3,6 +3,7 @@ import { createClient } from "@/database/client";
 import type { ConnectionState } from "@/types/channel";
 import type { ChatMessage } from "@/types/message";
 import type { Participant, ParticipantSession } from "@/types/participant";
+import { CHANNEL_ID_PATTERN } from "@/utils/channel";
 import { getErrorMessage } from "@/utils/error";
 
 interface ChannelPresence {
@@ -198,7 +199,7 @@ export function connectChannel(
     channelTitle: session.channelTitle ?? "",
     isMobile: matchMedia("(pointer: coarse)").matches,
   };
-  if (!/^[A-Z0-9]{4,8}$/.test(channelId) || !isChannelPresence(metadata)) {
+  if (!CHANNEL_ID_PATTERN.test(channelId) || !isChannelPresence(metadata)) {
     throw new Error("방 코드 또는 참여자 정보가 올바르지 않습니다.");
   }
 

@@ -1,3 +1,6 @@
+/** 입장할 수 있는 Channel 코드 형식. */
+export const CHANNEL_ID_PATTERN = /^[A-Z0-9]{4,8}$/;
+
 /** Channel 페이지 경로를 반환하는 함수. */
 export function getChannelPath(channelId: string): string {
   return `/channels/${channelId}`;

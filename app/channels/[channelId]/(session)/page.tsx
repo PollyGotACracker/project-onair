@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ChannelView } from "@/components/channel/ChannelView";
-
-const CHANNEL_ID_PATTERN = /^[A-Z0-9]{4,8}$/;
+import { CHANNEL_ID_PATTERN } from "@/utils/channel";
 
 export async function generateMetadata(
   props: PageProps<"/channels/[channelId]">,

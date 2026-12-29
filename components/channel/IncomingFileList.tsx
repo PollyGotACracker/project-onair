@@ -8,16 +8,10 @@ import { getFileProgress } from "@/lib/file-transfer";
 export function IncomingFileList() {
   const { files, download, isReady } = useFileShare();
   const incomingFiles = files.filter((file) => file.direction === "incoming");
-  if (!isReady && incomingFiles.length === 0)
+  if (incomingFiles.length === 0)
     return (
       <p className="p-4 text-base text-muted-foreground">
-        공유 파일을 준비 중입니다.
-      </p>
-    );
-  if (isReady && incomingFiles.length === 0)
-    return (
-      <p className="p-4 text-base text-muted-foreground">
-        아직 공유된 파일이 없습니다.
+        {isReady ? "아직 공유된 파일이 없습니다." : "공유 파일을 준비 중입니다."}
       </p>
     );
   return (

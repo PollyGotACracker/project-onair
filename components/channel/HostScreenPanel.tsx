@@ -93,14 +93,12 @@ export function HostScreenPanel({
     }
   }, [channelId, session]);
 
-  async function handleStartSharing(
-    source: "screen" | "camera",
-    cameraFacing?: CameraFacing,
-  ) {
+  /** 캡처를 요청하는 동안 버튼을 비활성화하고 실패를 화면에 표시한다. */
+  async function runCapture(capture: () => Promise<unknown> | undefined) {
     setError(null);
     setIsStarting(true);
     try {
-      await screenShareRef.current?.start(source, cameraFacing);
+      await capture();
     } catch (value) {
       handleError(value);
     } finally {
@@ -108,16 +106,15 @@ export function HostScreenPanel({
     }
   }
 
-  async function handleSwitchCamera() {
-    setError(null);
-    setIsStarting(true);
-    try {
-      await screenShareRef.current?.switchCamera();
-    } catch (value) {
-      handleError(value);
-    } finally {
-      setIsStarting(false);
-    }
+  function handleStartSharing(
+    source: "screen" | "camera",
+    cameraFacing?: CameraFacing,
+  ) {
+    void runCapture(() => screenShareRef.current?.start(source, cameraFacing));
+  }
+
+  function handleSwitchCamera() {
+    void runCapture(() => screenShareRef.current?.switchCamera());
   }
 
   function handleVideoResize() {

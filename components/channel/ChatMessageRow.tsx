@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { CrownIcon } from "@/components/common/CrownIcon";
 import { ParticipantAvatar } from "@/components/common/ParticipantAvatar";
 import { cn } from "@/utils/utils";
@@ -16,7 +16,9 @@ interface ChatMessageRowProps {
   message: ChatMessage;
 }
 
-export function ChatMessageRow({ message }: ChatMessageRowProps) {
+export const ChatMessageRow = memo(function ChatMessageRow({
+  message,
+}: ChatMessageRowProps) {
   const [isNew] = useState(() => !SHOWN_MESSAGE_IDS.has(message.id));
   useEffect(() => {
     SHOWN_MESSAGE_IDS.add(message.id);
@@ -71,4 +73,4 @@ export function ChatMessageRow({ message }: ChatMessageRowProps) {
       </div>
     </li>
   );
-}
+});

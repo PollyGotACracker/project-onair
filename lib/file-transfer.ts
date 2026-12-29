@@ -4,6 +4,8 @@ import type { FileTransfer } from "@/types/file";
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 /** 참여자가 보관할 수 있는 파일의 총 크기. */
 export const MAX_STORED_BYTES = 100 * 1024 * 1024;
+/** 파일에서 한 번에 읽는 크기. */
+const READ_BYTES = 1024 * 1024;
 /** 한 번에 전송하는 청크 크기. */
 const CHUNK_BYTES = 16 * 1024;
 /** 추가 전송을 멈추는 송신 버퍼 크기. */
@@ -32,8 +34,11 @@ export function downloadRequestedFiles(files: FileTransfer[], requestedIds: Set<
     anchor.href = file.url;
     anchor.download = file.name;
     document.body.appendChild(anchor);
-    try { anchor.click(); }
-    finally { anchor.remove(); }
+    try {
+      anchor.click();
+    } finally {
+      anchor.remove();
+    }
   }
 }
 
@@ -105,7 +110,9 @@ function waitForChannel(channel: RTCDataChannel, event: "open" | "bufferedamount
       if (error) reject(error);
       else resolve();
     }
-    function handleClose() { finish(new Error("파일 전송이 중단되었습니다.")); }
+    function handleClose() {
+      finish(new Error("파일 전송이 중단되었습니다."));
+    }
     function handleReady() {
       if (signal.aborted || channel.readyState === "closed" || channel.readyState === "closing") handleClose();
       else if (channel.readyState === "open" && (event === "open" || channel.bufferedAmount <= BUFFER_BYTES)) finish();
@@ -124,11 +131,13 @@ export async function sendFile(channel: RTCDataChannel, file: File, maxMessageSi
   channel.bufferedAmountLowThreshold = BUFFER_BYTES;
   const chunkBytes = Math.min(CHUNK_BYTES, maxMessageSize || CHUNK_BYTES);
   if (chunkBytes < 3) throw new Error("파일 전송 메시지 크기가 너무 작습니다.");
-  for (let offset = 0;offset < file.size;offset += chunkBytes) {
-    if (channel.bufferedAmount > BUFFER_BYTES) await waitForChannel(channel, "bufferedamountlow", signal);
-    const chunk = await file.slice(offset, offset + chunkBytes).arrayBuffer();
-    if (signal.aborted || channel.readyState !== "open") throw new Error("파일 전송이 중단되었습니다.");
-    channel.send(chunk);
+  for (let readOffset = 0; readOffset < file.size; readOffset += READ_BYTES) {
+    const block = await file.slice(readOffset, readOffset + READ_BYTES).arrayBuffer();
+    for (let offset = 0; offset < block.byteLength; offset += chunkBytes) {
+      if (channel.bufferedAmount > BUFFER_BYTES) await waitForChannel(channel, "bufferedamountlow", signal);
+      if (signal.aborted || channel.readyState !== "open") throw new Error("파일 전송이 중단되었습니다.");
+      channel.send(block.slice(offset, offset + chunkBytes));
+    }
   }
   if (channel.bufferedAmount > BUFFER_BYTES) await waitForChannel(channel, "bufferedamountlow", signal);
   if (signal.aborted || channel.readyState !== "open") throw new Error("파일 전송이 중단되었습니다.");
@@ -165,10 +174,15 @@ export function receiveFile(
     if (isFinished) return;
     isFinished = true;
     cleanup();
-    try { onError(error); }
-    finally { channel.close(); }
+    try {
+      onError(error);
+    } finally {
+      channel.close();
+    }
   }
-  function handleClose() { fail(new Error("파일 수신이 중단되었습니다.")); }
+  function handleClose() {
+    fail(new Error("파일 수신이 중단되었습니다."));
+  }
   function handleMessage({ data }: MessageEvent<unknown>) {
     if (isFinished) return;
     try {

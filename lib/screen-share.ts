@@ -1,104 +1,18 @@
 import { createClient } from "@/database/client";
+import {
+  createPeerConnection,
+  isRtcSignal,
+  removeRealtimeChannel,
+  type RtcSignal,
+  waitForIce,
+} from "@/lib/webrtc";
 import type { ParticipantSession } from "@/types/participant";
-
-/** 영상 연결을 맺기 위해 교환하는 메시지. */
-interface ScreenSignal {
-  from: string;
-  to: string;
-  connectionId: string;
-  description: RTCSessionDescriptionInit;
-}
 
 /** 상대 참여자와의 영상 연결 정보. */
 interface ScreenPeer {
   pc: RTCPeerConnection;
   connectionId: string;
   abort: AbortController;
-}
-
-/**
- * 화면 공유 연결 메시지의 형식과 길이를 검사하는 타입 가드.
- * @param value 수신한 연결 메시지.
- * @returns 허용된 offer 또는 answer 메시지인지 여부.
- */
-function isScreenSignal(value: unknown): value is ScreenSignal {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    !("from" in value) ||
-    typeof value.from !== "string" ||
-    value.from.length > 128 ||
-    !("to" in value) ||
-    typeof value.to !== "string" ||
-    value.to.length > 128 ||
-    !("connectionId" in value) ||
-    typeof value.connectionId !== "string" ||
-    value.connectionId.length > 128 ||
-    !("description" in value) ||
-    typeof value.description !== "object" ||
-    value.description === null
-  ) {
-    return false;
-  }
-  return (
-    "type" in value.description &&
-    (value.description.type === "offer" ||
-      value.description.type === "answer") &&
-    "sdp" in value.description &&
-    typeof value.description.sdp === "string" &&
-    value.description.sdp.length > 0 &&
-    value.description.sdp.length <= 131072
-  );
-}
-
-/**
- * SDP에 포함할 ICE 후보 수집을 최대 3초 동안 기다리는 함수.
- * 가상 네트워크 어댑터 등으로 수집이 늦어지면 그때까지 수집한 후보만 사용한다.
- * @param peer 수집 상태를 확인할 영상 연결.
- * @returns 수집 완료 또는 대기 시간 경과 시 이행되는 Promise.
- * @throws 연결이 종료된 경우.
- */
-function waitForIce(peer: ScreenPeer): Promise<void> {
-  if (peer.pc.iceGatheringState === "complete") return Promise.resolve();
-  /**
-   * ICE 상태와 연결 종료 이벤트를 구독하는 Promise 실행 콜백.
-   * @param resolve 수집 완료 또는 대기 시간 경과 시 호출하는 콜백.
-   * @param reject 연결 종료 시 호출하는 콜백.
-   * @returns 반환값 없음.
-   */
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => finish(), 3000);
-    /**
-     * 타이머와 이벤트 구독을 정리하고 ICE 대기를 완료하는 함수.
-     * @param error Promise를 거부할 오류. 생략하면 정상 완료.
-     * @returns 반환값 없음.
-     */
-    function finish(error?: Error) {
-      clearTimeout(timer);
-      peer.pc.removeEventListener("icegatheringstatechange", handleChange);
-      peer.abort.signal.removeEventListener("abort", handleAbort);
-      if (error) reject(error);
-      else resolve();
-    }
-    /**
-     * ICE 수집 완료 상태를 확인하는 이벤트 콜백.
-     * @returns 반환값 없음.
-     */
-    function handleChange() {
-      if (peer.pc.iceGatheringState === "complete") finish();
-    }
-    /**
-     * 연결 종료 시 ICE 대기를 취소하는 이벤트 콜백.
-     * @returns 반환값 없음.
-     */
-    function handleAbort() {
-      finish(new Error("영상 연결이 종료되었습니다."));
-    }
-    peer.pc.addEventListener("icegatheringstatechange", handleChange);
-    peer.abort.signal.addEventListener("abort", handleAbort, { once: true });
-    if (peer.abort.signal.aborted) handleAbort();
-    else handleChange();
-  });
 }
 
 /** 전면(user) 또는 후면(environment) 카메라 방향. */
@@ -152,7 +66,7 @@ export function createScreenShare(
     },
   });
   const peers = new Map<string, ScreenPeer>();
-  const pendingOffers = new Map<string, ScreenSignal>();
+  const pendingOffers = new Map<string, RtcSignal>();
   let stream: MediaStream | null = null;
   let connectionId: string | null = null;
   let isReady = false;
@@ -192,27 +106,16 @@ export function createScreenShare(
   function createPeer(id: string, idOfConnection: string) {
     closePeer(id);
     const peer: ScreenPeer = {
-      pc: new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-      }),
+      pc: createPeerConnection(),
       connectionId: idOfConnection,
       abort: new AbortController(),
     };
     peers.set(id, peer);
-    /**
-     * 현재 연결에서 받은 영상을 외부 콜백에 전달하는 이벤트 콜백.
-     * @param event 수신 트랙과 연결된 스트림을 포함한 이벤트.
-     * @returns 반환값 없음.
-     */
     peer.pc.ontrack = ({ track, streams }) => {
       if (!isClosed && peers.get(id) === peer) {
         onStream(streams[0] ?? new MediaStream([track]));
       }
     };
-    /**
-     * 영상 연결 실패 시 연결을 정리하고 오류를 전달하는 이벤트 콜백.
-     * @returns 반환값 없음.
-     */
     peer.pc.onconnectionstatechange = () => {
       if (peer.pc.connectionState === "failed") {
         closePeer(id);
@@ -232,7 +135,11 @@ export function createScreenShare(
   async function sendDescription(id: string, peer: ScreenPeer) {
     await peer.pc.setLocalDescription();
     // ICE를 SDP에 포함하여 별도 candidate 메시지와 대기 큐를 생략한다.
-    await waitForIce(peer);
+    await waitForIce(
+      peer.pc,
+      peer.abort.signal,
+      "영상 연결이 종료되었습니다.",
+    );
     if (isClosed || peers.get(id) !== peer || !isReady) return;
     if (!peer.pc.localDescription) {
       throw new Error("영상 연결 정보를 생성하지 못했습니다.");
@@ -296,12 +203,8 @@ export function createScreenShare(
    * @param signal 상대가 보낸 offer 또는 answer 메시지.
    * @returns 반환값 없음. 처리 오류는 onError 콜백으로 전달.
    */
-  function enqueueSignal(signal: ScreenSignal) {
+  function enqueueSignal(signal: RtcSignal) {
     signalQueue = signalQueue
-      /**
-       * 참여자와 연결 ID를 확인하고 SDP를 적용하는 비동기 콜백.
-       * @returns SDP 적용과 필요한 answer 전송 완료 시 이행되는 Promise.
-       */
       .then(async () => {
         if (isClosed || !isReady) return;
         const participant = getParticipants().get(signal.from);
@@ -358,11 +261,6 @@ export function createScreenShare(
             streams: [stream],
           });
         }
-        /**
-         * 현재 연결의 offer 전송 실패를 정리하는 오류 콜백.
-         * @param error SDP 생성 또는 전송 중 발생한 오류.
-         * @returns 반환값 없음.
-         */
         void sendDescription(id, peer).catch((error: unknown) => {
           if (peers.get(id) !== peer) return;
           closePeer(id);
@@ -382,14 +280,7 @@ export function createScreenShare(
    * @returns 반환값 없음. Presence 갱신 완료는 기다리지 않음.
    */
   function stop() {
-    stream?.getTracks().forEach(
-      /**
-       * 캡처 트랙을 종료하는 순회 콜백.
-       * @param track 종료할 캡처 트랙.
-       * @returns 반환값 없음.
-       */
-      (track) => track.stop(),
-    );
+    stream?.getTracks().forEach((track) => track.stop());
     stream = null;
     connectionId = null;
     for (const id of peers.keys()) closePeer(id);
@@ -399,13 +290,8 @@ export function createScreenShare(
 
   channel
     .on("presence", { event: "sync" }, handlePresenceSync)
-    /**
-     * 수신 메시지를 검사하고 offer를 보관하거나 SDP 처리를 예약하는 콜백.
-     * @param message payload에 연결 메시지를 담은 Broadcast 수신 객체.
-     * @returns 반환값 없음.
-     */
     .on("broadcast", { event: "screen-signal" }, ({ payload }) => {
-      if (!isScreenSignal(payload) || payload.to !== participantId) return;
+      if (!isRtcSignal(payload) || payload.to !== participantId) return;
       if (!session.isHost && payload.description.type === "offer") {
         if (pendingOffers.size >= 32) return;
         pendingOffers.set(payload.from, payload);
@@ -414,11 +300,6 @@ export function createScreenShare(
         enqueueSignal(payload);
       }
     })
-    /**
-     * 구독 상태에 따라 공유를 중지하거나 Presence를 재등록하는 콜백.
-     * @param status Realtime 채널 구독 상태.
-     * @returns 상태 처리와 필요한 Presence 등록 완료 시 이행되는 Promise.
-     */
     .subscribe(async (status) => {
       if (isClosed) return;
       isReady = false;
@@ -470,14 +351,7 @@ export function createScreenShare(
               audio: true,
             });
         if (isClosed || !isReady) {
-          captured.getTracks().forEach(
-            /**
-             * 공유 시작이 취소된 뒤 남은 캡처 트랙을 종료하는 콜백.
-             * @param track 종료할 캡처 트랙.
-             * @returns 반환값 없음.
-             */
-            (track) => track.stop(),
-          );
+          captured.getTracks().forEach((track) => track.stop());
           return;
         }
         stream = captured;
@@ -550,25 +424,11 @@ export function createScreenShare(
       isReady = false;
       stop();
       pendingOffers.clear();
-      void supabase
-        .removeChannel(channel)
-        /**
-         * 채널 해제 실패 결과를 콘솔에 기록하는 완료 콜백.
-         * @param result Realtime 채널 해제 결과.
-         * @returns 반환값 없음.
-         */
-        .then((result) => {
-          if (result !== "ok") {
-            console.error("화면 공유 채널 해제에 실패했습니다.");
-          }
-        })
-        /**
-         * 채널 해제 중 발생한 예외를 콘솔에 기록하는 오류 콜백.
-         * @returns 반환값 없음.
-         */
-        .catch(() => {
-          console.error("화면 공유 채널 해제에 실패했습니다.");
-        });
+      removeRealtimeChannel(
+        supabase,
+        channel,
+        "화면 공유 채널 해제에 실패했습니다.",
+      );
     },
   };
 }

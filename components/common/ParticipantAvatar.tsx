@@ -60,14 +60,12 @@ interface ParticipantAvatarProps {
   nickname: string;
   avatarIndex?: number;
   className?: string;
-  iconClassName?: string;
 }
 
 export function ParticipantAvatar({
   nickname,
   avatarIndex,
   className,
-  iconClassName,
 }: ParticipantAvatarProps) {
   const Icon =
     avatarIndex !== undefined
@@ -78,7 +76,7 @@ export function ParticipantAvatar({
     <Avatar className={className}>
       <AvatarFallback className="text-xs">
         {Icon ? (
-          <Icon className={iconClassName ?? "size-3.5"} />
+          <Icon className="size-3.5" />
         ) : (
           getInitials(nickname)
         )}

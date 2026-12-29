@@ -65,35 +65,19 @@ function ParticipantsTabs({
  * 모바일에서 화면 공유 영역 아래에 표시되는 참여자/채팅 영역.
  * 데스크톱에서는 {@link ParticipantsSidebar}가 대신한다.
  */
-export function ParticipantsMain({
-  participants,
-  messages,
-  onSendMessage,
-}: ParticipantsProps) {
+export function ParticipantsMain(props: ParticipantsProps) {
   return (
     <div className="dark bg-stage-wall text-foreground flex min-h-0 flex-1 flex-col lg:hidden">
-      <ParticipantsTabs
-        participants={participants}
-        messages={messages}
-        onSendMessage={onSendMessage}
-      />
+      <ParticipantsTabs {...props} />
     </div>
   );
 }
 
 /** 데스크톱에서 우측에 고정되는 참여자/채팅 사이드바. */
-export function ParticipantsSidebar({
-  participants,
-  messages,
-  onSendMessage,
-}: ParticipantsProps) {
+export function ParticipantsSidebar(props: ParticipantsProps) {
   return (
     <aside className="dark bg-stage-wall text-foreground hidden w-80 shrink-0 flex-col overflow-y-auto border-l border-border lg:flex">
-      <ParticipantsTabs
-        participants={participants}
-        messages={messages}
-        onSendMessage={onSendMessage}
-      />
+      <ParticipantsTabs {...props} />
     </aside>
   );
 }

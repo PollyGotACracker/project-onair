@@ -8,6 +8,13 @@ import {
   receiveFile,
   sendFile,
 } from "@/lib/file-transfer";
+import {
+  createPeerConnection,
+  isRtcSignal,
+  removeRealtimeChannel,
+  type RtcSignal,
+  waitForIce,
+} from "@/lib/webrtc";
 import type { FileTransfer } from "@/types/file";
 import type { ParticipantSession } from "@/types/participant";
 import { getErrorMessage } from "@/utils/error";
@@ -16,7 +23,6 @@ import { getErrorMessage } from "@/utils/error";
 interface FilePeer {
   pc: RTCPeerConnection;
   connectionId: string;
-  name: string;
   abort: AbortController;
   control?: RTCDataChannel;
   timer?: ReturnType<typeof setTimeout>;
@@ -30,38 +36,15 @@ interface TransferTask {
   hasSentEnd?: boolean;
 }
 
-/** 파일 공유 연결을 맺기 위해 교환하는 메시지. */
-interface FileSignal {
-  from: string;
-  to: string;
-  connectionId: string;
-  description: RTCSessionDescriptionInit;
-}
+/** 파일 전송 한 건의 응답을 기다리는 최대 시간. */
+const TRANSFER_TIMEOUT_MS = 30000;
+/** 게스트와 파일 연결이 맺어지기를 기다리는 최대 시간. */
+const CONNECT_TIMEOUT_MS = 30000;
 
-/** 파일 공유 연결 메시지의 형식과 길이를 검사하는 타입 가드. */
-function isFileSignal(value: unknown): value is FileSignal {
-  if (typeof value !== "object" || value === null) return false;
-  return (
-    "from" in value &&
-    typeof value.from === "string" &&
-    value.from.length <= 128 &&
-    "to" in value &&
-    typeof value.to === "string" &&
-    value.to.length <= 128 &&
-    "connectionId" in value &&
-    typeof value.connectionId === "string" &&
-    value.connectionId.length <= 128 &&
-    "description" in value &&
-    typeof value.description === "object" &&
-    value.description !== null &&
-    "type" in value.description &&
-    (value.description.type === "offer" ||
-      value.description.type === "answer") &&
-    "sdp" in value.description &&
-    typeof value.description.sdp === "string" &&
-    value.description.sdp.length > 0 &&
-    value.description.sdp.length <= 131072
-  );
+/** 제어 채널로 받은 메시지. 종류별 추가 값은 처리 함수에서 검사한다. */
+interface ControlMessage {
+  type: unknown;
+  id: string;
 }
 
 /** 참여자별 연결과 전송 허용을 관리하는 함수. 파일 청크 송수신은 별도 모듈 사용. */
@@ -85,7 +68,7 @@ export function createFileShare(
   const originals = new Map<string, File>();
   const transfers = new Map<string, FileTransfer>();
   const tasks = new Map<string, TransferTask>();
-  const pendingOffers = new Map<string, FileSignal>();
+  const pendingOffers = new Map<string, RtcSignal>();
   let isReady = false;
   let isClosed = false;
   let connectionId = crypto.randomUUID();
@@ -147,23 +130,24 @@ export function createFileShare(
     stopTask(id);
   }
 
+  function startTaskTimer(id: string) {
+    return setTimeout(
+      () => fail(id, new Error("파일 전송 응답 시간이 초과되었습니다.")),
+      TRANSFER_TIMEOUT_MS,
+    );
+  }
+
   function resetTaskTimer(id: string) {
     const task = tasks.get(id);
     if (!task) return;
     clearTimeout(task.timer);
-    task.timer = setTimeout(
-      () => fail(id, new Error("파일 전송 응답 시간이 초과되었습니다.")),
-      30000,
-    );
+    task.timer = startTaskTimer(id);
   }
 
   function startTask(id: string) {
     const task: TransferTask = {
       abort: new AbortController(),
-      timer: setTimeout(
-        () => fail(id, new Error("파일 전송 응답 시간이 초과되었습니다.")),
-        30000,
-      ),
+      timer: startTaskTimer(id),
     };
     tasks.set(id, task);
     return task;
@@ -204,10 +188,30 @@ export function createFileShare(
     if (session.isHost && !isClosed) setTimeout(handlePresenceSync, 3000);
   }
 
-  function offerFile(peerId: string, fileId: string, file: File) {
+  /** 제안 상태의 전송 항목을 등록하는 함수. */
+  function addTransfer(
+    peerId: string,
+    fileId: string,
+    direction: FileTransfer["direction"],
+    name: string,
+    size: number,
+  ) {
     const id = `${peerId}:${fileId}`;
+    transfers.set(id, {
+      id,
+      fileId,
+      peerId,
+      name: getSafeFileName(name),
+      size,
+      bytes: 0,
+      direction,
+      status: "offered",
+    });
+  }
+
+  function offerFile(peerId: string, fileId: string, file: File) {
     // 연결이 끊겨 실패한 항목은 다시 제안한다.
-    const existing = transfers.get(id);
+    const existing = transfers.get(`${peerId}:${fileId}`);
     if (existing && existing.status !== "failed") return;
     sendControl(peerId, {
       type: "offer",
@@ -216,18 +220,122 @@ export function createFileShare(
       size: file.size,
     });
     transfers.delete(`:${fileId}`);
-    transfers.set(id, {
-      id,
-      fileId,
-      peerId,
-      peerName: peers.get(peerId)?.name ?? "참여자",
-      name: getSafeFileName(file.name),
-      size: file.size,
-      bytes: 0,
-      direction: "outgoing",
-      status: "offered",
-    });
+    addTransfer(peerId, fileId, "outgoing", file.name, file.size);
     publish();
+  }
+
+  function handleFilesReady(peerId: string) {
+    if (!session.isHost && peers.get(peerId)?.control?.readyState === "open")
+      onReady(true);
+  }
+
+  function handleOffer(peerId: string, message: ControlMessage) {
+    const transfer = transfers.get(`${peerId}:${message.id}`);
+    if (
+      session.isHost ||
+      !isFileOffer(message) ||
+      (transfer && transfer.status !== "failed")
+    )
+      return;
+    if (!transfer && transfers.size >= 64) {
+      sendControl(peerId, { type: "reject", id: message.id });
+      return;
+    }
+    addTransfer(peerId, message.id, "incoming", message.name, message.size);
+    publish();
+  }
+
+  function handleAccept(transfer: FileTransfer) {
+    const { id, peerId, fileId, direction, status } = transfer;
+    if (direction !== "outgoing" || status !== "offered") return;
+    const file = originals.get(fileId);
+    const peer = peers.get(peerId);
+    if (!file || !peer) return;
+    const task = startTask(id);
+    update(id, { status: "sending" });
+    try {
+      task.channel = peer.pc.createDataChannel(`file:${fileId}`, {
+        ordered: true,
+      });
+      task.channel.addEventListener("close", () =>
+        fail(id, new Error("파일 전송 연결이 종료되었습니다.")),
+      );
+      task.channel.addEventListener("error", () =>
+        fail(id, new Error("파일 전송 연결 오류")),
+      );
+      void sendFile(
+        task.channel,
+        file,
+        peer.pc.sctp?.maxMessageSize ?? 16384,
+        task.abort.signal,
+      )
+        .then(() => {
+          task.hasSentEnd = true;
+          resetTaskTimer(id);
+        })
+        .catch((error: unknown) => fail(id, error));
+    } catch (error) {
+      fail(id, error);
+    }
+  }
+
+  function handleReject({ id, direction, status }: FileTransfer) {
+    if (direction === "outgoing" && status === "offered")
+      update(id, { status: "rejected" });
+  }
+
+  function handleProgress(transfer: FileTransfer, message: ControlMessage) {
+    if (
+      transfer.direction !== "outgoing" ||
+      transfer.status !== "sending" ||
+      !("bytes" in message) ||
+      typeof message.bytes !== "number" ||
+      !Number.isSafeInteger(message.bytes) ||
+      message.bytes < transfer.bytes ||
+      message.bytes > transfer.size
+    )
+      return;
+    resetTaskTimer(transfer.id);
+    update(transfer.id, { bytes: message.bytes });
+  }
+
+  function handleComplete({ id, direction, status, size }: FileTransfer) {
+    if (
+      direction !== "outgoing" ||
+      status !== "sending" ||
+      !tasks.get(id)?.hasSentEnd
+    )
+      return;
+    update(id, { status: "complete", bytes: size });
+    stopTask(id);
+  }
+
+  function handleRemove({ id, direction }: FileTransfer) {
+    if (direction === "incoming") removeTransfer(id);
+  }
+
+  function handleCancel(transfer: FileTransfer, message: ControlMessage) {
+    if (transfer.status === "complete") return;
+    if (transfer.direction === "incoming") {
+      removeTransfer(transfer.id);
+      return;
+    }
+    const error =
+      "error" in message &&
+      typeof message.error === "string" &&
+      message.error.length > 0 &&
+      message.error.length <= 500
+        ? message.error
+        : "파일 전송이 중단되었습니다.";
+    // 채널 종료로 파생된 오류가 먼저 도착해도 최초의 구체적인 실패 원인을 보존한다.
+    if (
+      transfer.status === "failed" &&
+      transfer.error !== "파일 수신이 중단되었습니다." &&
+      transfer.error !== "파일 전송 연결이 종료되었습니다."
+    )
+      return;
+    update(transfer.id, { status: "failed", error });
+    stopTask(transfer.id);
   }
 
   function handleControl(peerId: string, data: unknown) {
@@ -242,114 +350,30 @@ export function createFileShare(
         typeof message.id !== "string"
       )
         return;
-      if (message.type === "files-ready") {
-        if (!session.isHost && peers.get(peerId)?.control?.readyState === "open") onReady(true);
-        return;
-      }
-      const id = `${peerId}:${message.id}`;
-      const transfer = transfers.get(id);
-      if (message.type === "offer") {
-        if (session.isHost || !isFileOffer(message) || (transfer && transfer.status !== "failed")) return;
-        if (!transfer && transfers.size >= 64) {
-          sendControl(peerId, { type: "reject", id: message.id });
-          return;
-        }
-        transfers.set(id, {
-          id,
-          fileId: message.id,
-          peerId,
-          peerName: peers.get(peerId)?.name ?? "참여자",
-          name: getSafeFileName(message.name),
-          size: message.size,
-          bytes: 0,
-          direction: "incoming",
-          status: "offered",
-        });
-        publish();
-      } else if (!transfer) return;
-      else if (
-        message.type === "accept" &&
-        transfer.direction === "outgoing" &&
-        transfer.status === "offered"
-      ) {
-        const file = originals.get(transfer.fileId);
-        const peer = peers.get(peerId);
-        if (!file || !peer) return;
-        const task = startTask(id);
-        update(id, { status: "sending" });
-        try {
-          task.channel = peer.pc.createDataChannel(`file:${transfer.fileId}`, {
-            ordered: true,
-          });
-          task.channel.addEventListener("close", () =>
-            fail(id, new Error("파일 전송 연결이 종료되었습니다.")),
-          );
-          task.channel.addEventListener("error", () =>
-            fail(id, new Error("파일 전송 연결 오류")),
-          );
-          void sendFile(
-            task.channel,
-            file,
-            peer.pc.sctp?.maxMessageSize ?? 16384,
-            task.abort.signal,
-          )
-            .then(() => {
-              task.hasSentEnd = true;
-              resetTaskTimer(id);
-            })
-            .catch((error: unknown) => fail(id, error));
-        } catch (error) {
-          fail(id, error);
-        }
-      } else if (
-        message.type === "reject" &&
-        transfer.direction === "outgoing" &&
-        transfer.status === "offered"
-      ) {
-        update(id, { status: "rejected" });
-      } else if (
-        message.type === "progress" &&
-        transfer.direction === "outgoing" &&
-        transfer.status === "sending" &&
-        "bytes" in message &&
-        typeof message.bytes === "number" &&
-        Number.isSafeInteger(message.bytes) &&
-        message.bytes >= transfer.bytes &&
-        message.bytes <= transfer.size
-      ) {
-        resetTaskTimer(id);
-        update(id, { bytes: message.bytes });
-      } else if (
-        message.type === "complete" &&
-        transfer.direction === "outgoing" &&
-        transfer.status === "sending" &&
-        tasks.get(id)?.hasSentEnd
-      ) {
-        update(id, { status: "complete", bytes: transfer.size });
-        stopTask(id);
-      } else if (
-        (message.type === "remove" ||
-          (message.type === "cancel" && transfer.status !== "complete")) &&
-        transfer.direction === "incoming"
-      ) {
-        removeTransfer(id);
-      } else if (message.type === "cancel" && transfer.status !== "complete") {
-        const error = "error" in message && typeof message.error === "string" &&
-          message.error.length > 0 && message.error.length <= 500
-          ? message.error : "파일 전송이 중단되었습니다.";
-        // 채널 종료로 파생된 오류가 먼저 도착해도 최초의 구체적인 실패 원인을 보존한다.
-        if (transfer.status === "failed" && transfer.error !== "파일 수신이 중단되었습니다." &&
-          transfer.error !== "파일 전송 연결이 종료되었습니다.") return;
-        update(id, {
-          status: "failed",
-          error,
-        });
-        stopTask(id);
+      const control = { ...message, id: message.id };
+      if (control.type === "files-ready") return handleFilesReady(peerId);
+      if (control.type === "offer") return handleOffer(peerId, control);
+      const transfer = transfers.get(`${peerId}:${control.id}`);
+      if (!transfer) return;
+      switch (control.type) {
+        case "accept":
+          return handleAccept(transfer);
+        case "reject":
+          return handleReject(transfer);
+        case "progress":
+          return handleProgress(transfer, control);
+        case "complete":
+          return handleComplete(transfer);
+        case "remove":
+          return handleRemove(transfer);
+        case "cancel":
+          return handleCancel(transfer, control);
       }
     } catch (error) {
       reportError(error);
     }
   }
+
   function attachControl(
     peerId: string,
     peer: FilePeer,
@@ -444,11 +468,8 @@ export function createFileShare(
   function createPeer(peerId: string, connectionId: string, name: string) {
     closePeer(peerId);
     const peer: FilePeer = {
-      pc: new RTCPeerConnection({
-        iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-      }),
+      pc: createPeerConnection(),
       connectionId,
-      name,
       abort: new AbortController(),
     };
     peers.set(peerId, peer);
@@ -457,7 +478,7 @@ export function createFileShare(
       if (peers.get(peerId) !== peer) return;
       closePeer(peerId);
       reportError(new Error(`${name} 파일 연결 시간이 초과되었습니다.`));
-    }, 30000);
+    }, CONNECT_TIMEOUT_MS);
     peer.pc.onconnectionstatechange = () => {
       if (peers.get(peerId) === peer && peer.pc.connectionState === "failed") {
         closePeer(peerId);
@@ -478,28 +499,12 @@ export function createFileShare(
 
   async function sendDescription(peerId: string, peer: FilePeer) {
     await peer.pc.setLocalDescription();
-    // 기존 화면 공유처럼 ICE 후보를 SDP에 포함해 별도 후보 큐를 생략한다.
-    // 가상 네트워크 어댑터 등으로 수집이 늦어지면 3초까지 수집한 후보만 사용한다.
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => finish(), 3000);
-      function finish(error?: Error) {
-        clearTimeout(timer);
-        peer.pc.removeEventListener("icegatheringstatechange", handleChange);
-        peer.abort.signal.removeEventListener("abort", handleAbort);
-        if (error) reject(error);
-        else resolve();
-      }
-      function handleChange() {
-        if (peer.pc.iceGatheringState === "complete") finish();
-      }
-      function handleAbort() {
-        finish(new Error("파일 연결이 종료되었습니다."));
-      }
-      peer.pc.addEventListener("icegatheringstatechange", handleChange);
-      peer.abort.signal.addEventListener("abort", handleAbort, { once: true });
-      if (peer.abort.signal.aborted) handleAbort();
-      else handleChange();
-    });
+    // ICE 후보를 SDP에 포함해 별도 candidate 메시지와 대기 큐를 생략한다.
+    await waitForIce(
+      peer.pc,
+      peer.abort.signal,
+      "파일 연결이 종료되었습니다.",
+    );
     if (isClosed || !isReady || peers.get(peerId) !== peer) return;
     const result = await channel.send({
       type: "broadcast",
@@ -546,7 +551,7 @@ export function createFileShare(
     return participants;
   }
 
-  function enqueueSignal(signal: FileSignal) {
+  function enqueueSignal(signal: RtcSignal) {
     signalQueue = signalQueue
       .then(async () => {
         if (isClosed || !isReady) return;
@@ -597,16 +602,8 @@ export function createFileShare(
         transfers.delete(transfer.id);
         stopTask(transfer.id);
         if (![...transfers.values()].some((item) => item.fileId === transfer.fileId)) {
-          const id = `:${transfer.fileId}`;
-          transfers.set(id, {
-            ...transfer,
-            id,
-            peerId: "",
-            peerName: "게스트 연결 대기",
-            status: "offered",
-            bytes: 0,
-            error: undefined,
-          });
+          const { fileId, name, size } = transfer;
+          addTransfer("", fileId, "outgoing", name, size);
         }
       }
       publish();
@@ -655,7 +652,7 @@ export function createFileShare(
   channel
     .on("presence", { event: "sync" }, handlePresenceSync)
     .on("broadcast", { event: "file-signal" }, ({ payload }) => {
-      if (!isFileSignal(payload) || payload.to !== participantId) return;
+      if (!isRtcSignal(payload) || payload.to !== participantId) return;
       if (!session.isHost && payload.description.type === "offer") {
         if (pendingOffers.size >= 32) return;
         pendingOffers.set(payload.from, payload);
@@ -711,17 +708,7 @@ export function createFileShare(
         }
         const fileId = crypto.randomUUID();
         originals.set(fileId, file);
-        transfers.set(`:${fileId}`, {
-          id: `:${fileId}`,
-          fileId,
-          peerId: "",
-          peerName: "게스트 연결 대기",
-          name: getSafeFileName(file.name),
-          size: file.size,
-          bytes: 0,
-          direction: "outgoing",
-          status: "offered",
-        });
+        addTransfer("", fileId, "outgoing", file.name, file.size);
         for (const [peerId, peer] of peers) {
           if (peer.control?.readyState === "open") {
             try {
@@ -789,13 +776,11 @@ export function createFileShare(
       transfers.clear();
       originals.clear();
       pendingOffers.clear();
-      void supabase
-        .removeChannel(channel)
-        .then((result) => {
-          if (result !== "ok")
-            console.error("파일 공유 채널 해제에 실패했습니다.");
-        })
-        .catch(() => console.error("파일 공유 채널 해제에 실패했습니다."));
+      removeRealtimeChannel(
+        supabase,
+        channel,
+        "파일 공유 채널 해제에 실패했습니다.",
+      );
     },
   };
 }
