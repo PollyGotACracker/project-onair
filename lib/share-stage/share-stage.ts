@@ -420,6 +420,8 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
       renderer.uploadWall(wall);
     }
     renderer.draw(geometry, screen, cameraX, darkness);
+    // 첫 프레임 전의 canvas는 검은색이므로 그린 뒤에 무대의 요소를 표시한다.
+    container.toggleAttribute("data-ready", true);
   }
 
   function startRenderer() {
