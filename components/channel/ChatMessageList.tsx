@@ -14,7 +14,7 @@ export function ChatMessageList({ messages }: { messages: ChatMessage[] }) {
 
   return (
     <ScrollArea className="min-h-0 flex-1">
-      <ul ref={listRef} className="space-y-2 px-2 py-3">
+      <ul ref={listRef} className="space-y-4 px-2 py-3">
         {messages.map((message) => (
           <ChatMessageRow key={message.id} message={message} />
         ))}

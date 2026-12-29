@@ -39,7 +39,7 @@ const FILE_RESET_AT = 22.5;
 /** 새 메시지가 올라오는 시간(초). */
 const MESSAGE_SECONDS = 0.5;
 /** 메시지를 입력하는 시간과 입력을 마치고 전송하기까지의 시간(초). */
-const TYPING_SECONDS = 2;
+const TYPING_SECONDS = 0.8;
 const TYPING_PAUSE = 0.6;
 
 /** 벽면에 그릴 한 순간의 상태 타입. */
@@ -54,6 +54,8 @@ export interface WallFrame {
   loopTime: number;
   /** 예시 채팅이 반복되는 주기 안의 시각(초). */
   chatTime: number;
+  /** 채팅의 첫 주기 여부. 첫 주기에는 이전 주기의 메시지를 표시하지 않는다. */
+  isFirstChat: boolean;
   /** 메인 문구가 선택된 비율. */
   selection: number;
   isCaretVisible: boolean;
@@ -88,10 +90,10 @@ export function getFileProgress(file: StageFile, loopTime: number): number {
 }
 
 /** 채널 페이지의 파일 목록과 같은 전송 상태 문구를 반환하는 함수. */
-function getFileStatus(progress: number, isReceiving: boolean): string {
+function getFileStatus(progress: number): string {
   if (progress === 1) return "다운로드 완료";
   if (progress > 0) return "다운로드 중";
-  return isReceiving ? "다운로드 대기" : "다운로드 가능";
+  return "다운로드 가능";
 }
 
 /** 현재 시각까지 전송된 예시 채팅 목록을 반환하는 함수. */
@@ -449,10 +451,6 @@ export function createWallPainter(
       (panel.height - headerHeight - 6 * unit) / STAGE_FILES.length;
     // 높이가 낮은 창에서는 전송 상태를 생략한다.
     const hasStatus = height > 60 * unit;
-    const isReceiving = STAGE_FILES.some((file) => {
-      const progress = getFileProgress(file, loopTime);
-      return progress > 0 && progress < 1;
-    });
     context.textAlign = "left";
     setFont(17 * unit, 600, -0.02);
     fillText(
@@ -483,7 +481,7 @@ export function createWallPainter(
       if (hasStatus) {
         context.globalAlpha = 0.55;
         fillText(
-          getFileStatus(progress, isReceiving),
+          getFileStatus(progress),
           nameX,
           centerY + 12 * unit,
           palette.onWallMuted,
@@ -501,7 +499,7 @@ export function createWallPainter(
         buttonX,
         centerY - buttonSize / 2,
         buttonSize,
-        progress === 1 || (progress === 0 && !isReceiving),
+        progress === 1 || progress === 0,
       );
     });
   }
@@ -594,7 +592,7 @@ export function createWallPainter(
     context.restore();
   }
 
-  function drawMessages({ geometry, screen, chatTime }: WallFrame) {
+  function drawMessages({ geometry, screen, chatTime, isFirstChat }: WallFrame) {
     const { isCompact, unit } = geometry;
     const [, panel] = getSidePanels(geometry, screen);
     const padding = (isCompact ? 11 : 17) * unit;
@@ -658,6 +656,7 @@ export function createWallPainter(
       const from = previous.get(index) ?? (current.get(index) ?? 0) + 14 * unit;
       const to = current.get(index) ?? area.y - getHeight(message);
       if (progress === 1 && !current.has(index)) continue;
+      if (isFirstChat && index > lastIndex) continue;
       // 모바일에서는 이름이 없는 본인 메시지를 화면의 세로 가운데에 맞춘다.
       const offset = isCompact && !message.sender ? 8 * unit : 0;
       const y = mix(from, to, progress) + offset;

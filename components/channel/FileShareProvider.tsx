@@ -93,8 +93,7 @@ export function FileShareProvider({ channelId, session, isEnabled, cursorShare, 
       catch { setError("파일 저장을 시작하지 못했습니다. 다운로드를 다시 눌러 주세요."); }
       return;
     }
-    if (file.status !== "offered" || !isEnabled || !isReady ||
-      files.some((item) => item.direction === "incoming" && item.status === "receiving")) return;
+    if (file.status !== "offered" || !isEnabled || !isReady) return;
     requestedIdsRef.current.add(id);
     shareRef.current?.accept(id);
   }

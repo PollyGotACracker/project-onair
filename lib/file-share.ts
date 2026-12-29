@@ -749,12 +749,8 @@ export function createFileShare(
             (item.status === "complete" || item.status === "receiving"),
         )
         .reduce((total, item) => total + item.size, 0);
-      if (tasks.size > 0 || storedBytes + transfer.size > MAX_STORED_BYTES) {
-        reportError(
-          new Error(
-            "한 번에 하나씩 수신할 수 있습니다. 총 보관 한도는 100 MiB입니다.",
-          ),
-        );
+      if (storedBytes + transfer.size > MAX_STORED_BYTES) {
+        reportError(new Error("총 보관 한도는 100 MiB입니다."));
         return;
       }
       startTask(id);
