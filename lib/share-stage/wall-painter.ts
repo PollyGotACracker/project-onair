@@ -88,9 +88,10 @@ export function getFileProgress(file: StageFile, loopTime: number): number {
 }
 
 /** 채널 페이지의 파일 목록과 같은 전송 상태 문구를 반환하는 함수. */
-function getFileStatus(progress: number): string {
-  if (progress === 1) return "다운로드 가능";
-  return progress > 0 ? "다운로드 중" : "다운로드 대기";
+function getFileStatus(progress: number, isReceiving: boolean): string {
+  if (progress === 1) return "다운로드 완료";
+  if (progress > 0) return "다운로드 중";
+  return isReceiving ? "다운로드 대기" : "다운로드 가능";
 }
 
 /** 현재 시각까지 전송된 예시 채팅 목록을 반환하는 함수. */
@@ -389,7 +390,7 @@ export function createWallPainter(
     );
   }
 
-  /** 파일 목록의 다운로드 버튼을 그리는 함수. 전송이 끝나지 않은 파일은 흐리게 표시한다. */
+  /** 파일 목록의 다운로드 버튼을 그리는 함수. 다운로드할 수 없는 파일은 흐리게 표시한다. */
   function drawDownloadButton(
     x: number,
     y: number,
@@ -448,6 +449,10 @@ export function createWallPainter(
       (panel.height - headerHeight - 6 * unit) / STAGE_FILES.length;
     // 높이가 낮은 창에서는 전송 상태를 생략한다.
     const hasStatus = height > 60 * unit;
+    const isReceiving = STAGE_FILES.some((file) => {
+      const progress = getFileProgress(file, loopTime);
+      return progress > 0 && progress < 1;
+    });
     context.textAlign = "left";
     setFont(17 * unit, 600, -0.02);
     fillText(
@@ -478,7 +483,7 @@ export function createWallPainter(
       if (hasStatus) {
         context.globalAlpha = 0.55;
         fillText(
-          getFileStatus(progress),
+          getFileStatus(progress, isReceiving),
           nameX,
           centerY + 12 * unit,
           palette.onWallMuted,
@@ -496,7 +501,7 @@ export function createWallPainter(
         buttonX,
         centerY - buttonSize / 2,
         buttonSize,
-        progress === 1,
+        progress === 1 || (progress === 0 && !isReceiving),
       );
     });
   }
