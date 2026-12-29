@@ -22,6 +22,12 @@ export function IncomingFileList() {
     );
   return (
     <ScrollArea className="h-full">
+      {incomingFiles.filter((file) => file.status === "complete").length > 1 && (
+        <p className="px-3 py-2 text-sm text-muted-foreground">
+          저장되지 않은 파일은 브라우저의 여러 파일 다운로드를 허용한 뒤 다시
+          눌러 주세요.
+        </p>
+      )}
       <div className="divide-y divide-border border-b border-border">
         {incomingFiles.map((file) => (
           <FileRow
