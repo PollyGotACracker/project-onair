@@ -8,8 +8,6 @@ import { getFileProgress } from "@/lib/file-transfer";
 export function IncomingFileList() {
   const { files, download, isReady } = useFileShare();
   const incomingFiles = files.filter((file) => file.direction === "incoming");
-  const isReceiving = incomingFiles.some((file) => file.status === "receiving");
-  const canAccept = isReady && !isReceiving;
   if (!isReady && incomingFiles.length === 0)
     return (
       <p className="p-4 text-base text-muted-foreground">
@@ -24,6 +22,12 @@ export function IncomingFileList() {
     );
   return (
     <ScrollArea className="h-full">
+      {incomingFiles.filter((file) => file.status === "complete").length > 1 && (
+        <p className="px-3 py-2 text-sm text-muted-foreground">
+          저장되지 않은 파일은 브라우저의 여러 파일 다운로드를 허용한 뒤 다시
+          눌러 주세요.
+        </p>
+      )}
       <div className="divide-y divide-border border-b border-border">
         {incomingFiles.map((file) => (
           <FileRow
@@ -38,9 +42,7 @@ export function IncomingFileList() {
                 ? "다운로드 완료"
                 : file.status === "receiving"
                   ? "다운로드 중"
-                  : file.status === "offered" && canAccept
-                    ? "다운로드 가능"
-                    : "다운로드 대기")
+                  : "다운로드 가능")
             }
             actions={
               <Button
@@ -49,7 +51,7 @@ export function IncomingFileList() {
                 aria-label={`${file.name} 다운로드`}
                 disabled={
                   file.status !== "complete" &&
-                  (!canAccept || file.status !== "offered")
+                  (!isReady || file.status !== "offered")
                 }
                 onClick={() => download(file.id)}
               >
