@@ -9,6 +9,7 @@ export function IncomingFileList() {
   const { files, download, isReady } = useFileShare();
   const incomingFiles = files.filter((file) => file.direction === "incoming");
   const isReceiving = incomingFiles.some((file) => file.status === "receiving");
+  const canAccept = isReady && !isReceiving;
   if (!isReady && incomingFiles.length === 0)
     return (
       <p className="p-4 text-base text-muted-foreground">
@@ -34,10 +35,12 @@ export function IncomingFileList() {
             statusLabel={
               file.error ??
               (file.status === "complete"
-                ? "다운로드 가능"
+                ? "다운로드 완료"
                 : file.status === "receiving"
                   ? "다운로드 중"
-                  : "다운로드 대기")
+                  : file.status === "offered" && canAccept
+                    ? "다운로드 가능"
+                    : "다운로드 대기")
             }
             actions={
               <Button
@@ -46,7 +49,7 @@ export function IncomingFileList() {
                 aria-label={`${file.name} 다운로드`}
                 disabled={
                   file.status !== "complete" &&
-                  (!isReady || isReceiving || file.status !== "offered")
+                  (!canAccept || file.status !== "offered")
                 }
                 onClick={() => download(file.id)}
               >
