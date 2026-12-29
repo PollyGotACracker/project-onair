@@ -419,6 +419,8 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
       renderer.uploadWall(wall);
     }
     renderer.draw(geometry, screen, cameraX, darkness);
+    // 첫 프레임을 그린 뒤 캔버스를 서서히 표시한다.
+    container.toggleAttribute("data-painted", true);
   }
 
   function startRenderer() {

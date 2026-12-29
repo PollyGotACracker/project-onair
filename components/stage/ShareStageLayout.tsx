@@ -104,7 +104,7 @@ export function ShareStageLayout({ children }: ShareStageLayoutProps) {
       <canvas
         ref={canvasRef}
         aria-hidden
-        className="absolute inset-0 size-full group-data-fallback/stage:hidden"
+        className="absolute inset-0 size-full opacity-0 transition-opacity duration-200 group-data-fallback/stage:hidden group-data-painted/stage:opacity-100 motion-reduce:transition-none"
       />
       <div
         ref={floorMarkerRef}
