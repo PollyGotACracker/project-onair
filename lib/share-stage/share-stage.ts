@@ -413,6 +413,7 @@ export function createShareStage(elements: ShareStageElements): ShareStage {
         transition,
         loopTime,
         chatTime,
+        isFirstChat: !isStill && time < STAGE_CHAT_SECONDS,
         selection,
         isCaretVisible,
       });
