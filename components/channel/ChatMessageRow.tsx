@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { CrownIcon } from "@/components/common/CrownIcon";
 import { ParticipantAvatar } from "@/components/common/ParticipantAvatar";
 import { cn } from "@/utils/utils";
@@ -8,15 +9,25 @@ const TIME_FORMATTER = new Intl.DateTimeFormat("ko-KR", {
   minute: "2-digit",
 });
 
+/** 이미 화면에 표시한 메시지의 id. 목록을 다시 열 때 애니메이션을 생략하는 데 사용한다. */
+const SHOWN_MESSAGE_IDS = new Set<string>();
+
 interface ChatMessageRowProps {
   message: ChatMessage;
 }
 
 export function ChatMessageRow({ message }: ChatMessageRowProps) {
+  const [isNew] = useState(() => !SHOWN_MESSAGE_IDS.has(message.id));
+  useEffect(() => {
+    SHOWN_MESSAGE_IDS.add(message.id);
+  }, [message.id]);
+
   return (
     <li
       className={cn(
-        "flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none",
+        "flex items-center gap-2",
+        isNew &&
+          "animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none",
         message.isSelf && "flex-row-reverse",
       )}
     >
