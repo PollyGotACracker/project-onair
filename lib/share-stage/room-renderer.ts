@@ -16,7 +16,7 @@ void main() {
 /** 이어 붙일 수 있는 표면 텍스처의 한 변 길이(픽셀). */
 const SURFACE_SIZE = 1024;
 
-// 석재 표면의 요철 기울기를 저장한다.
+// 석재 표면 요철의 세로 방향 기울기를 녹색 채널에 저장한다.
 const SURFACE_SHADER = `#version 300 es
 precision highp float;
 out vec4 outColor;
@@ -63,8 +63,8 @@ float getHeight(vec2 p) {
 void main() {
   vec2 p = gl_FragCoord.xy / ${SURFACE_SIZE}.;
   float e = 1. / ${SURFACE_SIZE}., h = getHeight(p);
-  vec2 slope = vec2(getHeight(p + vec2(e, 0)) - h, getHeight(p + vec2(0, e)) - h) / e;
-  outColor = vec4(.5 + slope * .016, 0, 1);
+  float slope = (getHeight(p + vec2(0, e)) - h) / e;
+  outColor = vec4(0, .5 + slope * .016, 0, 1);
 }`;
 
 // 벽은 원통의 안쪽 면이며, 벽면 좌표는 (호 길이, 높이)이다.
@@ -219,12 +219,13 @@ vec3 shadeBehind(vec2 q, vec2 slant, float footprint) {
 
   vec3 light = getCoveLight(h) + vec3(.20, .195, .19);
   light += vec3(1., .98, .95) * (.95 * exp(-gap * 3.2) + .24 * exp(-gap * .9)) * .75;
-  vec3 c = getWallAlbedo() * light * getSlab(p, footprint);
+  float slab = getSlab(p, footprint);
+  vec3 c = getWallAlbedo() * light * slab;
 
   float shadow = exp(-max(getDeviceDistance(p + vec2(0, .085)), 0.) * 13.);
   float contact = exp(-max(getDeviceDistance(p), 0.) * 34.);
   c *= (1. - .62 * shadow) * (1. - .40 * contact);
-  c += getWallAlbedo() * getLampLight(p) * getSlab(p, footprint);
+  c += getWallAlbedo() * getLampLight(p) * slab;
   return mix(side, c, isWall);
 }
 
@@ -370,16 +371,14 @@ vec3 shadeFloor(vec3 origin, vec3 ray, vec3 floorColor) {
   vec2 center = vec2(0, uRadius - uDistance), p = origin.xz - center;
   float inner = uRadius - STEP_DEPTH, pixel = length(top - origin) * uPixel / uDistance;
   float onTop = clamp((length(top.xz - center) - inner) / (pixel / max(-ray.y, .05)) + .5, 0., 1.);
-  vec3 c = vec3(0);
-  if (onTop < 1.) {
-    float a = dot(ray.xz, ray.xz), b = dot(p, ray.xz);
-    float t = (-b + sqrt(max(b * b - a * (dot(p, p) - inner * inner), 0.))) / a;
-    float y = origin.y + ray.y * t, onRiser = clamp(y / pixel + .5, 0., 1.);
-    if (onRiser < 1.) c = shadeGround(ground, 0., origin, ray, floorColor);
-    c = mix(c, floorColor * shadeNosing(clamp(y / STEP_HEIGHT, 0., 1.)), onRiser);
-  }
-  if (onTop > 0.) c = mix(c, shadeGround(top, 1., origin, ray, floorColor), onTop);
-  return c;
+  float a = dot(ray.xz, ray.xz), b = dot(p, ray.xz);
+  float t = (-b + sqrt(max(b * b - a * (dot(p, p) - inner * inner), 0.))) / a;
+  float y = origin.y + ray.y * t, onRiser = clamp(y / pixel + .5, 0., 1.);
+  // shadeGround는 호출할 때마다 인라인되어 컴파일 시간이 늘어나므로 한 번만 호출한다.
+  bool isTop = onTop > 0.;
+  vec3 c = shadeGround(isTop ? top : ground, isTop ? 1. : 0., origin, ray, floorColor);
+  vec3 nosing = floorColor * shadeNosing(clamp(y / STEP_HEIGHT, 0., 1.));
+  return mix(c, nosing, isTop ? 1. - onTop : onRiser);
 }
 
 void main() {
@@ -421,8 +420,8 @@ export interface RoomRenderer {
 }
 
 /**
- * 셰이더 두 개를 연결한 WebGL 프로그램을 생성하는 함수.
- * @throws 셰이더를 생성하거나 연결할 수 없는 경우.
+ * 셰이더 두 개의 연결을 시작한 WebGL 프로그램을 반환하는 함수. 결과는 `assertLinked`로 확인한다.
+ * @throws 셰이더를 생성할 수 없는 경우.
  */
 function createProgram(
   gl: WebGL2RenderingContext,
@@ -443,17 +442,28 @@ function createProgram(
     gl.deleteShader(shader);
   }
   gl.linkProgram(program);
+  return program;
+}
+
+/**
+ * 프로그램의 연결이 끝날 때까지 기다리고 결과를 확인하는 함수.
+ * @throws 셰이더를 연결할 수 없는 경우.
+ */
+function assertLinked(
+  gl: WebGL2RenderingContext,
+  program: WebGLProgram,
+): void {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     throw new Error(
       `셰이더를 연결하지 못했습니다: ${gl.getProgramInfoLog(program)}`,
     );
   }
-  return program;
 }
 
 /** 석재의 요철 기울기를 저장한 텍스처를 생성하는 함수. */
 function createSurfaceTexture(gl: WebGL2RenderingContext): WebGLTexture {
   const program = createProgram(gl, VERTEX_SHADER, SURFACE_SHADER);
+  assertLinked(gl, program);
   const texture = gl.createTexture();
   const framebuffer = gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -508,7 +518,9 @@ export function createRoomRenderer(
   let texture: WebGLTexture | null = null;
   let textureSize = "";
   gl.activeTexture(gl.TEXTURE1);
+  // 두 프로그램의 연결이 동시에 진행되도록 표면 텍스처를 생성한 뒤에 확인한다.
   const surface = createSurfaceTexture(gl);
+  assertLinked(gl, program);
   gl.activeTexture(gl.TEXTURE0);
   gl.useProgram(program);
   gl.uniform1i(gl.getUniformLocation(program, "uSurface"), 1);
