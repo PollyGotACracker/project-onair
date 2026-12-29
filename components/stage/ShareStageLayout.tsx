@@ -99,7 +99,8 @@ export function ShareStageLayout({ children }: ShareStageLayoutProps) {
     <main
       ref={containerRef}
       data-step={view?.step}
-      className="group/stage relative min-h-(--stage-height) flex-1 overflow-hidden bg-stage-ground break-keep text-stage-ink data-fallback:data-[step=identity]:[--avatar-visibility:visible] data-fallback:[--avatar-size:6rem] data-fallback:[--avatar-x:calc(50vw-3rem)] data-fallback:[--avatar-y:calc(var(--stage-floor)-7rem)]"
+      // 무대의 첫 프레임이 준비되면 모든 요소를 함께 표시한다.
+      className="group/stage relative min-h-(--stage-height) flex-1 overflow-hidden bg-stage-ground break-keep text-stage-ink *:opacity-0 *:transition-opacity *:duration-200 motion-reduce:*:transition-none data-ready:*:opacity-100 data-fallback:*:opacity-100 data-fallback:data-[step=identity]:[--avatar-visibility:visible] data-fallback:[--avatar-size:6rem] data-fallback:[--avatar-x:calc(50vw-3rem)] data-fallback:[--avatar-y:calc(var(--stage-floor)-7rem)]"
     >
       <canvas
         ref={canvasRef}
