@@ -19,7 +19,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+    process.env.NEXT_PUBLIC_SITE_URL ??
+      (process.env.NODE_ENV === "production"
+        ? "https://onair-live.vercel.app"
+        : "http://localhost:3000"),
   ),
   title: {
     default: `${SERVICE_NAME} | 실시간 공유 공간`,
