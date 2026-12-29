@@ -16,7 +16,7 @@ export function ChatMessageRow({ message }: ChatMessageRowProps) {
   return (
     <li
       className={cn(
-        "flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 duration-200 motion-reduce:animate-none",
+        "flex items-center gap-2",
         message.isSelf && "flex-row-reverse",
       )}
     >
